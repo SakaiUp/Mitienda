@@ -21,7 +21,7 @@ export function whatsappUrl(value, message) {
   }
 }
 
-export function orderUrl(contact, cart, totals, customer) {
+export function orderUrl(contact, cart, totals, customer, reference = "") {
   const { clienteNombre, clienteCelular, clienteDireccion, clienteNota, metodoPago } = customer;
   const {
     descuento15,
@@ -33,9 +33,14 @@ export function orderUrl(contact, cart, totals, customer) {
     contraEntregaExtra,
     totalFinal,
   } = totals;
-  const lista = cart.map((i) => `  • ${i.qty}x ${i.name} (Q${(i.price * i.qty).toFixed(2)})`).join("\n");
+  const lista = cart
+    .map(
+      (i) =>
+        `  • ${i.qty}x ${i.name}${i.color ? " · " + i.color : ""} (Q${(i.price * i.qty).toFixed(2)})`,
+    )
+    .join("\n");
   const descLabel = descuento25 ? "🎊 Descuento 25%" : descuento15 ? "🎉 Descuento 15%" : "";
   const desglose = `\n💰 *Desglose:*\n  Subtotal: Q${cartTotal.toFixed(2)}${descuentoMonto > 0 ? `\n  ${descLabel}: -Q${descuentoMonto.toFixed(2)}` : ""}\n  🚚 Envío: ${envioGratis ? "Gratis" : "Q" + envio.toFixed(2)}${contraEntregaExtra > 0 ? "\n  Cargo contra entrega: +Q" + contraEntregaExtra.toFixed(2) : ""}`;
-  const mensaje = `📦 *NUEVO PEDIDO - B3D Studio*\n\n👤 *Cliente:* ${clienteNombre}\n📱 *Celular:* ${clienteCelular}\n📍 *Dirección:* ${clienteDireccion}${clienteNota ? `\n📝 *Nota:* ${clienteNota}` : ""}\n\n🛒 *Productos:*\n${lista}${desglose}\n\n💵 *Total: Q${totalFinal.toFixed(2)}*\n💳 *Pago:* ${metodoPago}`;
+  const mensaje = `📦 *NUEVO PEDIDO - B3D Studio*\n${reference}\n\n👤 *Cliente:* ${clienteNombre}\n📱 *Celular:* ${clienteCelular}\n📍 *Dirección:* ${clienteDireccion}${clienteNota ? `\n📝 *Nota:* ${clienteNota}` : ""}\n\n🛒 *Productos:*\n${lista}${desglose}\n\n💵 *Total: Q${totalFinal.toFixed(2)}*\n💳 *Pago:* ${metodoPago}`;
   return whatsappUrl(contact, mensaje);
 }

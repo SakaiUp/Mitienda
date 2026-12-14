@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { api } from "../src/services/api";
+vi.mock("../src/services/api", () => ({ api: vi.fn() }));
 import { afterEach, beforeEach, test, vi, expect } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import Catalogo from "../src/App";
@@ -25,8 +27,8 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-test("el pedido usa el nuevo precio aceptado, el contacto vigente y el total visible", () => {
-  const open = vi.spyOn(window, "open").mockImplementation(() => null);
+test("el pedido usa el nuevo precio aceptado, el contacto vigente y el total visible", async () => {
+  api.mockImplementationOnce(async (_, body) => ({ id: body.id }));
   localStorage.setItem("b3d_cart", JSON.stringify([{ ...product, qty: 12, price: 15 }]));
   render(<Catalogo />);
   openCart();
@@ -45,7 +47,7 @@ test("el pedido usa el nuevo precio aceptado, el contacto vigente y el total vis
   act(() => watchSocial.mock.calls[0][0]({ whatsapp: "https://wa.me/50255551111" }, false));
   expect(screen.getByText("Q204.00", { selector: "span" })).toBeTruthy();
   fireEvent.click(checkout());
-  const url = new URL(open.mock.calls[0][0]);
+  const url = new URL((await screen.findByText("Continuar en WhatsApp")).href);
   expect(url.pathname).toBe("/50255551111");
   expect(url.searchParams.get("text")).toContain("Total: Q204.00");
   expect(url.searchParams.get("text")).toContain("Zona 1 & 2");
@@ -121,4 +123,27 @@ test("desde el detalle se añade la cantidad elegida y se conserva el carrito", 
   openCart();
   expect(screen.getByText("Q79.00")).toBeTruthy();
   expect(JSON.parse(localStorage.getItem("b3d_cart"))).toEqual([{ id: "a", qty: 2, previousPrice: 20 }]);
+});
+
+test("el enlace directo permite elegir dos colores y modificar solo uno", () => {
+  history.replaceState(null, "", "/producto/a");
+  watchProducts.mockImplementationOnce((next) => {
+    next([{ ...product, colors: ["Rojo", "Azul"] }], false);
+    return vi.fn();
+  });
+  render(<Catalogo />);
+  expect(screen.getByText(/Agregar al carrito/).disabled).toBe(true);
+  for (const color of ["Azul", "Rojo"]) {
+    if (color === "Rojo") fireEvent.click(screen.getByText("Elegir color"));
+    expect(location.pathname).toBe("/producto/a");
+    fireEvent.click(screen.getByText(color));
+    fireEvent.click(screen.getByText(/Agregar al carrito/));
+  }
+  openCart();
+  fireEvent.click(screen.getAllByText("+").at(-1));
+  const saved = JSON.parse(localStorage.getItem("b3d_cart"));
+  expect(saved.map((i) => [i.color, i.qty])).toEqual([
+    ["Azul", 1],
+    ["Rojo", 2],
+  ]);
 });

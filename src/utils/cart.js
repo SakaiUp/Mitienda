@@ -1,3 +1,5 @@
+import { options } from "./shop.js";
+export const lineKey = ({ id, color }) => JSON.stringify([id, color || ""]);
 export const PRECIO_MAX_DESCUENTO = 35;
 export const CONDICIONES =
   "Todas las unidades cuentan. El descuento solo aplica a productos de hasta Q35 cada uno.";
@@ -12,7 +14,9 @@ export function restoreCart(raw) {
       continue;
     const { id, qty } = item;
     const previousPrice = Number(item.previousPrice ?? item.price);
-    result.set(id, {
+    const variant = typeof item.color === "string" && item.color ? { color: item.color } : {};
+    result.set(lineKey(item), {
+      ...variant,
       id,
       qty,
       previousPrice: Number.isFinite(previousPrice) ? previousPrice : undefined,
@@ -26,14 +30,21 @@ export function resolveCart(items, products) {
   const cart = [],
     missing = [],
     changed = [];
-  for (const { id, qty, previousPrice } of items) {
+  for (const { id, qty, previousPrice, color } of items) {
     const product = catalog.get(id);
     const price = Number(product?.price);
-    if (!product || !Number.isFinite(price) || price <= 0) {
-      missing.push({ id, qty });
+    const choices = options(product?.colors);
+    const variant = color ? { color } : {};
+    if (
+      (choices.length ? !choices.includes(color) : !!color) ||
+      !product ||
+      !Number.isFinite(price) ||
+      price <= 0
+    ) {
+      missing.push({ id, qty, ...variant, ...(product ? { name: product.name } : {}) });
       continue;
     }
-    const row = { ...product, price, qty };
+    const row = { ...product, price, qty, ...variant };
     cart.push(row);
     if (previousPrice !== undefined && previousPrice !== price) changed.push({ ...row, previousPrice });
   }

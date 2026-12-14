@@ -3,13 +3,10 @@ export default function StoreHeader({
   totals,
   search,
   setSearch,
-  isAdmin,
-  requirePin,
-  logout,
   setCartOpen,
   redes,
   contact,
-  onEditSocial,
+
   categorias,
   categoriaFiltro,
   setCategoriaFiltro,
@@ -31,34 +28,13 @@ export default function StoreHeader({
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
-            {isAdmin && (
-              <>
-                <button
-                  onClick={() => requirePin("add")}
-                  className="px-3 py-2 rounded-xl font-bold text-xs text-white bg-gradient-to-r from-violet-500 to-pink-500 hover:opacity-90 transition"
-                >
-                  + Agregar
-                </button>
-                <button
-                  onClick={logout}
-                  className="w-9 h-9 rounded-xl bg-red-900/50 text-red-400 flex items-center justify-center text-sm"
-                >
-                  🔓
-                </button>
-              </>
-            )}
-            {search.toLowerCase() === "admin" && !isAdmin && (
-              <button
-                onClick={() => {
-                  setSearch("");
-                  requirePin("add");
-                }}
-                className="px-3 py-1.5 rounded-xl font-bold text-xs text-white bg-gradient-to-r from-violet-500 to-pink-500"
-              >
-                Admin 🔐
-              </button>
+            {search.toLowerCase() === "admin" && (
+              <a className="text-violet-300 text-sm" href="/admin">
+                Panel
+              </a>
             )}
             <button
+              aria-label="Abrir carrito"
               onClick={() => setCartOpen(true)}
               className="relative w-10 h-10 rounded-xl bg-gray-800 hover:bg-gray-700 flex items-center justify-center transition shrink-0"
             >
@@ -164,14 +140,6 @@ export default function StoreHeader({
               >
                 <img src="https://i.imgur.com/ueKiFWH.png" className="w-5 h-5 object-contain" />
               </a>
-            )}
-            {isAdmin && onEditSocial && (
-              <button
-                onClick={onEditSocial}
-                className="w-9 h-9 rounded-xl bg-gray-800 hover:bg-gray-700 flex items-center justify-center text-sm transition"
-              >
-                ✏️
-              </button>
             )}
           </div>
         </div>

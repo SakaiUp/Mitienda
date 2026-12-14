@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { restoreCart, resolveCart, totals } from "../utils/cart";
+import { restoreCart, resolveCart, totals, lineKey } from "../utils/cart";
 
 export function useCart(products, metodoPago) {
   const [items, setItems] = useState(() => {
@@ -18,26 +18,37 @@ export function useCart(products, metodoPago) {
   }, [items]);
 
   const resolved = resolveCart(items, products);
-  function add(product, qty) {
+  function add(product, qty, color) {
+    const row = {
+      id: product.id,
+      qty,
+      previousPrice: Number(product.price),
+      ...(color ? { color } : {}),
+    };
+    const same = (i) => lineKey(i) === lineKey(row);
+
     setItems((prev) =>
-      prev.some((i) => i.id === product.id)
-        ? prev.map((i) => (i.id === product.id ? { ...i, qty: i.qty + qty } : i))
-        : [...prev, { id: product.id, qty, previousPrice: Number(product.price) }],
+      prev.some((i) => same(i))
+        ? prev.map((i) => (same(i) ? { ...i, qty: i.qty + qty } : i))
+        : [...prev, row],
     );
   }
   function acceptPrices() {
     setItems((prev) =>
       prev.map((item) => {
-        const update = resolved.changed.find((i) => i.id === item.id);
+        const update = resolved.changed.find((i) => lineKey(i) === lineKey(item));
         return update ? { ...item, previousPrice: update.price } : item;
       }),
     );
   }
-  const removeFromCart = (id) => setItems((prev) => prev.filter((i) => i.id !== id));
+  const removeFromCart = (id) => setItems((prev) => prev.filter((i) => lineKey(i) !== id));
   const changeQty = (id, delta) =>
-    setItems((prev) => prev.map((i) => (i.id === id ? { ...i, qty: Math.max(1, i.qty + delta) } : i)));
+    setItems((prev) =>
+      prev.map((i) => (lineKey(i) === id ? { ...i, qty: Math.max(1, i.qty + delta) } : i)),
+    );
   return {
     ...resolved,
+    clear: () => setItems([]),
     totals: totals(resolved.cart, metodoPago),
     add,
     acceptPrices,

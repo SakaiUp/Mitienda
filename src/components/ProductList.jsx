@@ -1,11 +1,10 @@
+import { options, productPath } from "../utils/shop";
 import { COLORS } from "../colors";
 import FeedStatus from "./FeedStatus";
 export default function ProductList({
   catalog,
   filtered,
   search,
-  isAdmin,
-  requirePin,
   setProductoDetalle,
   getQty,
   changeProductQty,
@@ -28,14 +27,6 @@ export default function ProductList({
                     ? "Sin productos en esta categoría."
                     : "No hay productos aún."}
               </p>
-              {isAdmin && !search && (
-                <button
-                  onClick={() => requirePin("add")}
-                  className="mt-4 px-6 py-3 bg-violet-600 text-white font-black rounded-xl hover:opacity-90 transition"
-                >
-                  + Agregar primer producto
-                </button>
-              )}
             </div>
           ) : (
             filtered.map((product, i) => {
@@ -45,9 +36,12 @@ export default function ProductList({
                   key={product.id}
                   className="bg-gray-900 rounded-2xl border border-gray-800 overflow-hidden hover:border-gray-600 transition-all duration-200 active:scale-98"
                 >
-                  <div
+                  <a
+                    href={productPath(product.id)}
                     className="flex gap-3 p-3"
-                    onClick={() => {
+                    onClick={(e) => {
+                      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+                      e.preventDefault();
                       setProductoDetalle(product);
                     }}
                   >
@@ -81,7 +75,7 @@ export default function ProductList({
                         <span className="text-xs text-gray-500">Stock: {product.stock}</span>
                       </div>
                     </div>
-                  </div>
+                  </a>
                   {/* Acciones */}
                   <div className={`flex items-center gap-2 px-3 pb-3`}>
                     <div className={`flex items-center gap-2 px-3 py-1.5 rounded-xl bg-gray-800`}>
@@ -105,24 +99,8 @@ export default function ProductList({
                       onClick={() => addToCart(product)}
                       className={`flex-1 py-2 rounded-xl text-white font-black text-sm bg-gradient-to-r ${color.bg} hover:opacity-90 active:scale-95 transition`}
                     >
-                      Agregar 🛒
+                      {options(product.colors).length ? "Elegir color" : "Agregar 🛒"}
                     </button>
-                    {isAdmin && (
-                      <>
-                        <button
-                          onClick={() => requirePin({ type: "edit", p: product })}
-                          className="w-9 h-9 rounded-xl bg-gray-800 hover:bg-gray-700 flex items-center justify-center text-sm transition"
-                        >
-                          ✏️
-                        </button>
-                        <button
-                          onClick={() => requirePin({ type: "delete", id: product.id })}
-                          className="w-9 h-9 rounded-xl bg-red-900/40 hover:bg-red-900/60 text-red-400 flex items-center justify-center text-sm transition"
-                        >
-                          🗑
-                        </button>
-                      </>
-                    )}
                   </div>
                 </div>
               );

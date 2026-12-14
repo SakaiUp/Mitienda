@@ -1,197 +1,71 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useCart } from "./hooks/useCart";
 import { useStore } from "./hooks/useStore";
-import { deleteProduct, saveSocial, storeProduct } from "./services/firebase";
 import { whatsappUrl } from "./services/whatsapp";
 import StoreHeader from "./components/StoreHeader";
-import AdminDialogs from "./components/AdminDialogs";
+import { productPath, options } from "./utils/shop";
 import ProductList from "./components/ProductList";
 import ProductDetail from "./components/ProductDetail";
 import Cart from "./components/Cart";
 import Promotions from "./components/Promotions";
-const SECRET_PIN = "1875";
+function currentId() {
+  try {
+    return decodeURIComponent(location.pathname.match(/^\/producto\/([^/]+)/)?.[1] || "");
+  } catch {
+    return "";
+  }
+}
 export default function Catalogo() {
   const { catalog, social } = useStore();
   const products = catalog.data;
   const redes = social.data;
   const contact = social.status === "ready" ? whatsappUrl(redes.whatsapp) : "";
   const [cartOpen, setCartOpen] = useState(false);
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editProduct, setEditProduct] = useState(null);
   const [search, setSearch] = useState("");
   const [toast, setToast] = useState(null);
-  const [form, setForm] = useState({
-    name: "",
-    price: "",
-    category: "",
-    emoji: "🛍️",
-    description: "",
-    descLarga: "",
-    dimensiones: "",
-    tiempoEntrega: "",
-    stock: "",
-    imageUrl: "",
-    foto2: "",
-    foto3: "",
-    foto4: "",
-  });
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [pinModal, setPinModal] = useState(false);
-  const [pinInput, setPinInput] = useState("");
-  const [pinError, setPinError] = useState(false);
-  const [pendingAction, setPendingAction] = useState(null);
-  const [saving, setSaving] = useState(false);
   const [metodoPago, setMetodoPago] = useState("");
   const [categoriaFiltro, setCategoriaFiltro] = useState("Todos");
 
-  const [detailId, setDetailId] = useState(null);
+  const [detailId, setDetailId] = useState(currentId);
+  useEffect(() => {
+    const update = () => {
+      setDetailId(currentId());
+      setCartOpen(false);
+    };
+    window.addEventListener("popstate", update);
+    return () => window.removeEventListener("popstate", update);
+  }, []);
   const productoDetalle = catalog.status === "ready" && products.find((p) => p.id === detailId);
-  const setProductoDetalle = (p) => setDetailId(p?.id);
+  useEffect(() => {
+    document.title = (productoDetalle?.name || "B3D Studio") + " | Impresión 3D en Guatemala";
+  }, [productoDetalle]);
+  const setProductoDetalle = (p) => {
+    if (p) history.pushState({ detail: true }, "", productPath(p.id));
+    else history.replaceState(null, "", "/");
+    setDetailId(p?.id || "");
+  };
   const basket = useCart(products, metodoPago);
   const totals = basket.totals;
   const { cartCount } = totals;
-  const [redesModal, setRedesModal] = useState(false);
-  const [redesForm, setRedesForm] = useState({ whatsapp: "", facebook: "", tiktok: "" });
   const [qtys, setQtys] = useState({});
   const showToast = (msg, color = "#10b981") => {
     setToast({ msg, color });
     setTimeout(() => setToast(null), 2500);
   };
 
-  const requirePin = (action) => {
-    if (isAdmin) {
-      runAction(action);
-      return;
-    }
-    setPendingAction(action);
-    setPinInput("");
-    setPinError(false);
-    setPinModal(true);
-  };
-
-  const submitPin = () => {
-    if (pinInput === SECRET_PIN) {
-      setIsAdmin(true);
-      setPinModal(false);
-      setPinError(false);
-      runAction(pendingAction);
-      setPendingAction(null);
-    } else {
-      setPinError(true);
-      setPinInput("");
-    }
-  };
-
-  const runAction = (action) => {
-    if (!action) return;
-    if (action === "add") {
-      setEditProduct(null);
-      setForm({
-        name: "",
-        price: "",
-        category: "",
-        emoji: "🛍️",
-        description: "",
-        descLarga: "",
-        dimensiones: "",
-        tiempoEntrega: "",
-        stock: "",
-        imageUrl: "",
-        foto2: "",
-        foto3: "",
-        foto4: "",
-      });
-      setModalOpen(true);
-    } else if (action.type === "edit") {
-      const p = action.p;
-      setEditProduct(p);
-      setForm({
-        name: p.name,
-        price: p.price,
-        category: p.category,
-        emoji: p.emoji,
-        description: p.description,
-        descLarga: p.descLarga || "",
-        dimensiones: p.dimensiones || "",
-        tiempoEntrega: p.tiempoEntrega || "",
-        stock: p.stock,
-        imageUrl: p.imageUrl || "",
-        foto2: p.foto2 || "",
-        foto3: p.foto3 || "",
-        foto4: p.foto4 || "",
-      });
-      setModalOpen(true);
-    } else if (action.type === "delete") {
-      deleteProduct(action.id)
-        .then(() => {
-          basket.removeFromCart(action.id);
-          showToast("Producto eliminado", "#ef4444");
-        })
-        .catch(() => showToast("Error al eliminar", "#ef4444"));
-    }
-  };
-
-  const logout = () => {
-    setIsAdmin(false);
-    showToast("Sesión admin cerrada 🔒", "#6b7280");
-  };
   const getQty = (id) => qtys[id] || 1;
   const changeProductQty = (id, delta) =>
     setQtys((prev) => ({ ...prev, [id]: Math.max(1, (prev[id] || 1) + delta) }));
 
-  const addToCart = (product) => {
+  const addToCart = (product, color) => {
+    if (options(product.colors).length && !color) {
+      setProductoDetalle(product);
+      return;
+    }
     const qty = getQty(product.id);
-    basket.add(product, qty);
+    basket.add(product, qty, color);
     showToast(`¡${product.name} x${qty} añadido! 🛒`);
   };
-  const saveProduct = async () => {
-    if (!form.name || !form.price) return showToast("Completa nombre y precio", "#ef4444");
-
-    if (
-      !Number.isFinite(Number(form.price)) ||
-      Number(form.price) <= 0 ||
-      !/^\d+(\.\d{1,2})?$/.test(String(form.price))
-    )
-      return showToast("Usa un precio positivo con hasta dos decimales", "#ef4444");
-    setSaving(true);
-    const data = {
-      name: form.name,
-      price: parseFloat(form.price),
-      category: form.category,
-      emoji: form.emoji || "🛍️",
-      description: form.description,
-      descLarga: form.descLarga || "",
-      dimensiones: form.dimensiones || "",
-      tiempoEntrega: form.tiempoEntrega || "",
-      stock: parseInt(form.stock) || 0,
-      imageUrl: form.imageUrl || "",
-      foto2: form.foto2 || "",
-      foto3: form.foto3 || "",
-      foto4: form.foto4 || "",
-    };
-    try {
-      await storeProduct(editProduct?.id, data);
-      showToast(editProduct ? "¡Producto actualizado! ✏️" : "¡Producto agregado! 🎉");
-      setModalOpen(false);
-    } catch {
-      showToast("Error al guardar. Revisa Firestore.", "#ef4444");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const saveRedes = async () => {
-    if (redesForm.whatsapp && !whatsappUrl(redesForm.whatsapp))
-      return showToast("Usa https://wa.me/ seguido del número con código de país", "#ef4444");
-    try {
-      await saveSocial(redesForm);
-    } catch {
-      return showToast("No se pudieron guardar las redes", "#ef4444");
-    }
-    showToast("¡Redes actualizadas! 🎉");
-    setRedesModal(false);
-  };
-
   const categorias = ["Todos", ...Array.from(new Set(products.map((p) => p.category).filter(Boolean)))];
   const filtered = products.filter((p) => {
     const matchSearch =
@@ -224,40 +98,45 @@ export default function Catalogo() {
         totals={totals}
         search={search}
         setSearch={setSearch}
-        isAdmin={isAdmin}
-        requirePin={requirePin}
-        logout={logout}
         setCartOpen={setCartOpen}
         redes={redes}
         contact={contact}
-        onEditSocial={
-          social.status === "ready"
-            ? () => {
-                setRedesForm(redes);
-                setRedesModal(true);
-              }
-            : null
-        }
         categorias={categorias}
         categoriaFiltro={categoriaFiltro}
         setCategoriaFiltro={setCategoriaFiltro}
       />
+      {detailId && catalog.status === "ready" && !productoDetalle && (
+        <div role="alert" className="text-center p-4">
+          El producto ya no está disponible.{" "}
+          <a href="/" className="underline">
+            Volver al catálogo
+          </a>
+        </div>
+      )}
       <ProductList
         catalog={catalog}
         filtered={filtered}
         search={search}
-        isAdmin={isAdmin}
-        requirePin={requirePin}
         setProductoDetalle={setProductoDetalle}
         getQty={getQty}
         changeProductQty={changeProductQty}
         addToCart={addToCart}
         categoriaFiltro={categoriaFiltro}
       />
+      <footer className="text-center text-sm text-gray-400 p-4">
+        <a href={redes.external ? "https://b3dmaker.vercel.app/admin" : "/admin"}>Administración</a>
+      </footer>
       {/* Navegación inferior */}
       <nav className="fixed bottom-0 left-0 right-0 z-40 bg-gray-950 border-t border-gray-800 px-6 py-2">
         <div className="max-w-2xl mx-auto flex items-center justify-around">
-          <button className="flex flex-col items-center gap-0.5 text-violet-400">
+          <button
+            onClick={() => {
+              setSearch("");
+              setCategoriaFiltro("Todos");
+              window.scrollTo(0, 0);
+            }}
+            className="flex flex-col items-center gap-0.5 text-violet-400"
+          >
             <span className="text-xl">🏠</span>
             <span className="text-xs font-bold">Inicio</span>
           </button>
@@ -293,6 +172,7 @@ export default function Catalogo() {
 
       {productoDetalle && (
         <ProductDetail
+          key={detailId}
           productoDetalle={productoDetalle}
           setProductoDetalle={setProductoDetalle}
           products={products}
@@ -314,28 +194,6 @@ export default function Catalogo() {
         metodoPago={metodoPago}
         setMetodoPago={setMetodoPago}
         inputCls={inputCls}
-      />
-      <AdminDialogs
-        redesModal={redesModal}
-        setRedesModal={setRedesModal}
-        redesForm={redesForm}
-        setRedesForm={setRedesForm}
-        saveRedes={saveRedes}
-        inputCls={inputCls}
-        pinModal={pinModal}
-        setPinModal={setPinModal}
-        pinInput={pinInput}
-        setPinInput={setPinInput}
-        pinError={pinError}
-        setPinError={setPinError}
-        submitPin={submitPin}
-        modalOpen={modalOpen}
-        setModalOpen={setModalOpen}
-        editProduct={editProduct}
-        form={form}
-        setForm={setForm}
-        saving={saving}
-        saveProduct={saveProduct}
       />
       <style>{`
         @keyframes slideIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }

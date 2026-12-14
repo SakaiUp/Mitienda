@@ -1,1 +1,17 @@
 @import "tailwindcss";
+
+@layer components {
+  .panel {
+    @apply rounded-2xl border border-slate-800 bg-slate-900 p-5;
+  }
+  .field {
+    @apply w-full rounded-xl border border-slate-700 bg-slate-900 p-3 text-sm text-white outline-none focus:border-violet-400;
+  }
+  .btn {
+    @apply rounded-xl bg-violet-700 px-4 py-3 text-sm font-bold text-white hover:bg-violet-600 disabled:opacity-60;
+  }
+}
+button:enabled,
+summary {
+  cursor: pointer;
+}

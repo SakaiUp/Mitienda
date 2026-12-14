@@ -1,0 +1,126 @@
+import { beforeEach, expect, test, vi } from "vitest";
+import { env } from "node:process";
+import { randomUUID } from "node:crypto";
+import { Buffer } from "node:buffer";
+import handler from "../api/shop";
+import { mergeProducts, options } from "../src/utils/shop";
+import { resolveCart, restoreCart, totals } from "../src/utils/cart";
+import { orderUrl } from "../src/services/whatsapp";
+import { createOrder } from "../server/orders";
+const db = new Map();
+vi.mock("../server/storage.js", () => ({
+  read: async (key) => (db.has(key) ? { data: structuredClone(db.get(key)), etag: "v1" } : null),
+  write: async (key, data, etag) => {
+    if (!etag && db.has(key)) throw new Error();
+    db.set(key, structuredClone(data));
+  },
+  page: async () => ({
+    orders: [...db.entries()].filter(([k]) => k.startsWith("orders/")).map(([, value]) => value),
+  }),
+  saveImage: async (id, bytes) => db.set("photos/" + id, bytes),
+  image: async (id) => ({ stream: db.get("photos/" + id) }),
+}));
+const product = { id: "t", name: "Tortuga", price: 20, colors: ["Rojo", "Azul"] };
+const items = [
+  { id: "t", qty: 6, color: "Azul", price: 20 },
+  { id: "t", qty: 6, color: "Rojo", price: 20 },
+];
+const contact = "https://wa.me/50255550000";
+const customer = {
+  clienteNombre: "Ejemplo",
+  clienteDireccion: "Zona de prueba",
+  clienteCelular: "12345678",
+  clienteNota: "",
+  metodoPago: "Zigi",
+};
+const body = {
+  items,
+  customer,
+  contact,
+  total: 204,
+  id: 9999999999999 - Date.now() + "-" + randomUUID(),
+};
+let cookie = "";
+async function call(op, input, admin = false, params = {}) {
+  const res = {
+    statusCode: 200,
+    setHeader(k, v) {
+      if (k === "Set-Cookie") cookie = v.split(";")[0];
+    },
+    status(n) {
+      this.statusCode = n;
+      return this;
+    },
+    json(value) {
+      this.data = value;
+    },
+    end(bytes) {
+      this.bytes = bytes;
+    },
+  };
+  await handler(
+    {
+      method: input === undefined ? "GET" : "POST",
+      headers: { "content-type": "application/json", cookie: admin ? cookie : "" },
+      body: input,
+      query: { op, ...params },
+    },
+    res,
+  );
+  return res;
+}
+beforeEach(() => {
+  db.clear();
+  cookie = "";
+  env.B3D_ACTIVACION = randomUUID();
+  env.B3D_SESSION_KEY = randomUUID();
+  env.BLOB_STORE_ID = "local-test";
+  db.set("catalog.json", { products: [product], social: { whatsapp: contact } });
+});
+test("colores, cambios y bajas no se mezclan", () => {
+  expect(options("Azul, azul, Rojo")).toHaveLength(2);
+  expect(mergeProducts([product], [{ id: "t", removed: true }])).toEqual([]);
+  const lines = restoreCart(JSON.stringify(items));
+  const { cart } = resolveCart(lines, [product]);
+  expect(cart).toHaveLength(2);
+  expect(totals(cart).totalFinal).toBe(204);
+  expect(resolveCart(lines, [{ ...product, colors: ["Azul"] }]).missing[0].color).toBe("Rojo");
+  const text = new URL(orderUrl(contact, cart, totals(cart), customer)).searchParams.get("text");
+  expect(text).toContain("Tortuga · Azul");
+  expect(text).toContain("Tortuga · Rojo");
+});
+test("el pedido debe coincidir con las opciones y el precio vigentes", () => {
+  expect(() => createOrder(body, { contact, products: [{ ...product, price: 25 }] })).toThrow();
+  expect(() => createOrder(body, { contact, products: [{ ...product, colors: ["Azul"] }] })).toThrow();
+});
+test("se guarda una vez, el cliente solo ve el avance y el panel conserva el historial", async () => {
+  const activation = env.B3D_ACTIVACION,
+    password = randomUUID();
+  expect((await call("session")).data.setup).toBe(true);
+  expect((await call("login", { activation, password })).statusCode).toBe(200);
+  expect((await call("session", undefined, true)).data.authenticated).toBe(true);
+  expect((await call("order", body)).statusCode).toBe(200);
+  expect((await call("order", body)).statusCode).toBe(200);
+  expect((await call("orders", undefined, true)).data.orders).toHaveLength(1);
+  const id = body.id;
+  expect((await call("status", { id, status: "Enviado", guide: "GT-01" }, true)).statusCode).toBe(200);
+  const { data } = await call("track", { id });
+  expect(Object.keys(data).sort()).toEqual(["guide", "history", "status"]);
+  expect(data.guide).toBe("GT-01");
+  expect(data.history.map((x) => x.status)).toEqual(["Pendiente", "Enviado"]);
+  await call("logout", {}, true);
+  expect((await call("session", undefined, true)).data.authenticated).toBe(false);
+  expect((await call("login", { password })).statusCode).toBe(200);
+});
+test("publicar y retirar una variante con imagen", async () => {
+  await call("login", { password: randomUUID(), activation: env.B3D_ACTIVACION });
+  const bytes = Buffer.from([255, 216, 255, 217]);
+  const {
+    data: { url },
+  } = await call("upload", { photo: bytes.toString("base64") }, true);
+  expect((await call("photo", undefined, false, { id: url.split("id=")[1] })).bytes).toEqual(bytes);
+  await call("product", { ...product, colors: "Negro, Blanco", imageUrl: url }, true);
+  expect((await call("catalog")).data.products[0].colors).toEqual(["Negro", "Blanco"]);
+  await call("remove", { id: product.id }, true);
+  expect((await call("catalog")).data.products[0].removed).toBe(true);
+});

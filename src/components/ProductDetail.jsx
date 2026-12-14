@@ -1,3 +1,4 @@
+import { options } from "../utils/shop";
 import { COLORS } from "../colors";
 import { CONDICIONES } from "../utils/cart";
 import { useState } from "react";
@@ -14,6 +15,18 @@ export default function ProductDetail({
   const [fotoActiva, setFotoActiva] = useState(0);
 
   const p = productoDetalle;
+  const choices = options(p.colors);
+  const [selected, pick] = useState("");
+  const [copied, mark] = useState(false);
+  async function share() {
+    try {
+      if (navigator.share) return await navigator.share({ title: p.name, url: location.href });
+      await navigator.clipboard.writeText(location.href);
+      mark(true);
+    } catch (e) {
+      if (e.name !== "AbortError") window.prompt("Copia este enlace", location.href);
+    }
+  }
   const fotos = [p.imageUrl, p.foto2, p.foto3, p.foto4].filter(Boolean);
   const color = COLORS[products.indexOf(p) % COLORS.length] || COLORS[0];
   return (
@@ -26,6 +39,12 @@ export default function ProductDetail({
           ←
         </button>
         <h2 className="font-black text-base truncate flex-1">{p.name}</h2>
+        <button
+          className="px-3 py-2 rounded-xl text-xs font-bold bg-violet-700 shrink-0"
+          onClick={share}
+        >
+          {copied ? "Copiado ✓" : "Compartir"}
+        </button>
         <button
           onClick={() => setCartOpen(true)}
           className="relative w-9 h-9 rounded-xl bg-gray-800 flex items-center justify-center"
@@ -100,6 +119,27 @@ export default function ProductDetail({
               <span className="text-gray-400">{p.stock} disponibles</span>
             </div>
           </div>
+          {choices.length > 0 && (
+            <fieldset className="mb-5">
+              <legend className="font-bold mb-2">Elige un color</legend>
+              <div className="flex flex-wrap gap-2">
+                {choices.map((c) => (
+                  <button
+                    key={c}
+                    aria-pressed={selected === c}
+                    onClick={() => pick(c)}
+                    className={
+                      "text-sm px-4 py-2 border rounded-xl " +
+                      (selected === c ? "bg-violet-700 border-white" : "border-gray-600 bg-gray-800")
+                    }
+                  >
+                    {selected === c ? "✓ " : ""}
+                    {c}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+          )}
           <div className="rounded-xl p-3 mb-4 bg-gray-800 space-y-1">
             <p className="text-emerald-400 font-bold text-sm">🚚 6 unidades: Envío gratis</p>
             <p className="text-amber-400 font-bold text-sm">
@@ -129,11 +169,12 @@ export default function ProductDetail({
             </div>
           </div>
           <button
+            disabled={choices.length > 0 && !choices.includes(selected)}
             onClick={() => {
-              addToCart(p);
+              addToCart(p, selected);
               setProductoDetalle(null);
             }}
-            className={`w-full py-3 rounded-xl text-white font-black text-lg bg-gradient-to-r ${color.bg} hover:opacity-90 active:scale-95 transition`}
+            className={`disabled:opacity-50 w-full py-3 rounded-xl text-white font-black text-lg bg-gradient-to-r ${color.bg} hover:opacity-90 active:scale-95 transition`}
           >
             Agregar al carrito 🛒
           </button>

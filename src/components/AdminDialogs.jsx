@@ -1,3 +1,4 @@
+import PhotoFields from "./PhotoFields";
 export default function AdminDialogs({
   redesModal,
   setRedesModal,
@@ -5,13 +6,7 @@ export default function AdminDialogs({
   setRedesForm,
   saveRedes,
   inputCls,
-  pinModal,
-  setPinModal,
-  pinInput,
-  setPinInput,
-  pinError,
-  setPinError,
-  submitPin,
+  setSaving,
   modalOpen,
   setModalOpen,
   editProduct,
@@ -98,6 +93,7 @@ export default function AdminDialogs({
                 Cancelar
               </button>
               <button
+                disabled={saving}
                 onClick={saveRedes}
                 className="flex-1 py-2.5 rounded-xl font-bold text-sm text-white bg-gradient-to-r from-violet-500 to-pink-500 hover:opacity-90 transition"
               >
@@ -107,56 +103,12 @@ export default function AdminDialogs({
           </div>
         </div>
       )}
-
-      {/* Modal PIN */}
-      {pinModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="absolute inset-0 bg-black/70 backdrop-blur-sm"
-            onClick={() => setPinModal(false)}
-          />
-          <div className="relative w-full max-w-xs rounded-3xl p-6 shadow-2xl text-center bg-gray-900 border border-gray-800">
-            <div className="text-5xl mb-3">🔐</div>
-            <h2 className="font-black text-xl mb-1">Acceso administrador</h2>
-            <p className="text-sm mb-4 text-gray-400">Ingresa tu PIN para continuar</p>
-            <input
-              type="password"
-              maxLength={8}
-              placeholder="• • • •"
-              value={pinInput}
-              onChange={(e) => {
-                setPinInput(e.target.value);
-                setPinError(false);
-              }}
-              onKeyDown={(e) => e.key === "Enter" && submitPin()}
-              className={`w-full px-4 py-3 rounded-xl border text-center text-xl tracking-widest font-black outline-none focus:ring-2 transition mb-1 bg-gray-800 text-white placeholder-gray-600 ${pinError ? "border-red-500 focus:ring-red-500" : "border-gray-700 focus:ring-violet-500"}`}
-              autoFocus
-            />
-            {pinError && <p className="text-red-400 text-xs font-bold mb-2">PIN incorrecto.</p>}
-            <div className="flex gap-3 mt-3">
-              <button
-                onClick={() => setPinModal(false)}
-                className="flex-1 py-2.5 rounded-xl font-bold text-sm bg-gray-800 hover:bg-gray-700 transition"
-              >
-                Cancelar
-              </button>
-              <button
-                onClick={submitPin}
-                className="flex-1 py-2.5 rounded-xl font-bold text-sm text-white bg-gradient-to-r from-violet-500 to-pink-500 hover:opacity-90 transition"
-              >
-                Entrar
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Modal Agregar/Editar */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
             className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-            onClick={() => setModalOpen(false)}
+            onClick={() => !saving && setModalOpen(false)}
           />
           <div className="relative w-full max-w-md rounded-3xl p-6 shadow-2xl bg-gray-900 border border-gray-800 max-h-screen overflow-y-auto">
             <h2 className="font-black text-xl mb-5">
@@ -186,40 +138,7 @@ export default function AdminDialogs({
                   />
                 </div>
               ))}
-              <div>
-                <label className="text-xs font-bold mb-1 block text-gray-400">
-                  URL foto principal <span className="text-violet-400">(Imgur)</span>
-                </label>
-                <input
-                  type="text"
-                  placeholder="https://i.imgur.com/ejemplo.jpg"
-                  value={form.imageUrl}
-                  onChange={(e) => setForm((f) => ({ ...f, imageUrl: e.target.value }))}
-                  className={`w-full px-4 py-2.5 rounded-xl border border-gray-700 text-sm outline-none focus:ring-2 focus:ring-violet-500 transition ${inputCls}`}
-                />
-                {form.imageUrl && (
-                  <img
-                    src={form.imageUrl}
-                    alt="preview"
-                    className="mt-2 w-full h-32 object-contain rounded-xl border border-gray-700 bg-gray-800"
-                    onError={(e) => (e.target.style.display = "none")}
-                  />
-                )}
-              </div>
-              {["foto2", "foto3", "foto4"].map((key, i) => (
-                <div key={key}>
-                  <label className="text-xs font-bold mb-1 block text-gray-400">
-                    URL foto extra {i + 2} <span className="text-gray-500">(opcional)</span>
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="https://i.imgur.com/ejemplo.jpg"
-                    value={form[key]}
-                    onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))}
-                    className={`w-full px-4 py-2.5 rounded-xl border border-gray-700 text-sm outline-none focus:ring-2 focus:ring-violet-500 transition ${inputCls}`}
-                  />
-                </div>
-              ))}
+              <PhotoFields form={form} setForm={setForm} saving={saving} setSaving={setSaving} />
               <div>
                 <label className="text-xs font-bold mb-1 block text-gray-400">Descripción corta</label>
                 <textarea
@@ -263,7 +182,7 @@ export default function AdminDialogs({
             </div>
             <div className="flex gap-3 mt-5">
               <button
-                onClick={() => setModalOpen(false)}
+                onClick={() => !saving && setModalOpen(false)}
                 disabled={saving}
                 className="flex-1 py-2.5 rounded-xl font-bold text-sm bg-gray-800 hover:bg-gray-700 transition"
               >
