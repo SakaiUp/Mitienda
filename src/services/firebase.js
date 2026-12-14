@@ -77,6 +77,7 @@ export function watchSocial(next, fail) {
     (snap, edits) => ({
       ...(edits.social ?? (snap.exists() ? snap.data() : defaults)),
       external: !!edits.external,
+      banners: edits.banners,
     }),
     next,
     fail,

@@ -1,20 +1,7 @@
+import { compress } from "../services/photo";
 import { useState } from "react";
 import { api } from "../services/api";
 
-async function compress(file) {
-  if (file.size > 25000000) throw Error("Elige una imagen de menos de 25 MB.");
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-  const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "white";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  return canvas.toDataURL("image/jpeg", 0.85).split(",")[1];
-}
 export default function PhotoFields({ form, setForm, saving, setSaving }) {
   const [error, fail] = useState("");
   const [busy, setBusy] = useState("");

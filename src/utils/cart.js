@@ -1,3 +1,4 @@
+import { soldOut } from "./deals.js";
 import { options } from "./shop.js";
 export const lineKey = ({ id, color }) => JSON.stringify([id, color || ""]);
 export const PRECIO_MAX_DESCUENTO = 35;
@@ -38,6 +39,7 @@ export function resolveCart(items, products) {
     if (
       (choices.length ? !choices.includes(color) : !!color) ||
       !product ||
+      soldOut(product) ||
       !Number.isFinite(price) ||
       price <= 0
     ) {

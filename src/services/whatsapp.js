@@ -40,7 +40,19 @@ export function orderUrl(contact, cart, totals, customer, reference = "") {
     )
     .join("\n");
   const descLabel = descuento25 ? "🎊 Descuento 25%" : descuento15 ? "🎉 Descuento 15%" : "";
-  const desglose = `\n💰 *Desglose:*\n  Subtotal: Q${cartTotal.toFixed(2)}${descuentoMonto > 0 ? `\n  ${descLabel}: -Q${descuentoMonto.toFixed(2)}` : ""}\n  🚚 Envío: ${envioGratis ? "Gratis" : "Q" + envio.toFixed(2)}${contraEntregaExtra > 0 ? "\n  Cargo contra entrega: +Q" + contraEntregaExtra.toFixed(2) : ""}`;
-  const mensaje = `📦 *NUEVO PEDIDO - B3D Studio*\n${reference}\n\n👤 *Cliente:* ${clienteNombre}\n📱 *Celular:* ${clienteCelular}\n📍 *Dirección:* ${clienteDireccion}${clienteNota ? `\n📝 *Nota:* ${clienteNota}` : ""}\n\n🛒 *Productos:*\n${lista}${desglose}\n\n💵 *Total: Q${totalFinal.toFixed(2)}*\n💳 *Pago:* ${metodoPago}`;
+  const savings = [
+    (totals.volumeAmount ?? descuentoMonto) > 0 &&
+      descLabel &&
+      descLabel + ": -Q" + (totals.volumeAmount ?? descuentoMonto).toFixed(2),
+    totals.couponCode &&
+      "Cupón " +
+        totals.couponCode +
+        (totals.shippingSaving ? " · envío gratis" : ": -Q" + totals.couponAmount.toFixed(2)),
+  ]
+    .filter(Boolean)
+    .map((line) => "\n  " + line)
+    .join("");
+  const desglose = `\n💰 *Desglose:*\n  Subtotal: Q${cartTotal.toFixed(2)}${savings}\n  🚚 Envío: ${envioGratis ? "Gratis" : "Q" + envio.toFixed(2)}${contraEntregaExtra > 0 ? "\n  Cargo contra entrega: +Q" + contraEntregaExtra.toFixed(2) : ""}`;
+  const mensaje = `📦 *NUEVO PEDIDO - B3D Maker*\n${reference}\n\n👤 *Cliente:* ${clienteNombre}\n📱 *Celular:* ${clienteCelular}\n📍 *Dirección:* ${clienteDireccion}${clienteNota ? `\n📝 *Nota:* ${clienteNota}` : ""}\n\n🛒 *Productos:*\n${lista}${desglose}\n\n💵 *Total: Q${totalFinal.toFixed(2)}*\n💳 *Pago:* ${metodoPago}`;
   return whatsappUrl(contact, mensaje);
 }

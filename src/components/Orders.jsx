@@ -50,7 +50,7 @@ export function Tracking() {
     <main className="min-h-screen bg-slate-950 text-white p-5">
       <div className="max-w-lg mx-auto py-8">
         <a href="/" className="text-violet-300">
-          ← B3D Studio
+          ← B3D Maker
         </a>
         <h1 className="text-3xl font-black my-6">Seguimiento de pedido</h1>
         {error && <p role="alert">{error}</p>}
@@ -118,6 +118,11 @@ function Row({ order, changed, onError }) {
           Subtotal {amount(a.cartTotal)} · Descuento {amount(a.descuentoMonto)} · Envío {amount(a.envio)}{" "}
           · Recargo {amount(a.contraEntregaExtra)}
         </p>
+        {a.couponCode && (
+          <p className="text-violet-300">
+            Cupón {a.couponCode} · {a.shippingSaving ? "Envío gratis" : amount(a.couponAmount)}
+          </p>
+        )}
         <form onSubmit={update} className="grid sm:grid-cols-2 gap-3 py-3">
           <label>
             Estado

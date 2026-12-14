@@ -29,6 +29,10 @@ export function validateOrder({ items, customer, id }) {
       Math.abs(9999999999999 - Number(id.slice(0, 13)) - Date.now()) < 86400000,
     "Actualiza la página y vuelve a pedir.",
   );
+  validateItems(items);
+  validateCustomer(customer);
+}
+export function validateItems(items) {
   check(
     Array.isArray(items) && items.length > 0 && items.length <= 50,
     "Revisa los productos del pedido.",
@@ -44,6 +48,8 @@ export function validateOrder({ items, customer, id }) {
         item.qty <= 9999 &&
         Number.isFinite(item.price),
     );
+}
+function validateCustomer(customer) {
   for (const key of [
     "clienteNombre",
     "clienteDireccion",
@@ -66,25 +72,30 @@ export function validateOrder({ items, customer, id }) {
     ].includes(customer.metodoPago),
   );
 }
-export function createOrder({ items, customer, id, contact, total }, current) {
+export function resolveLines(items, current) {
   const resolved = resolveCart(
     items.map((i) => ({ ...i, previousPrice: i.price })),
     current.products,
   );
-  const amounts = totals(resolved.cart, customer.metodoPago);
   check(
-    !resolved.changed.length &&
-      !resolved.missing.length &&
-      amounts.totalFinal === total &&
-      contact &&
-      contact === current.contact,
+    !resolved.changed.length && !resolved.missing.length,
+    "Cambió el catálogo. Revisa el carrito.",
+    409,
+  );
+  return resolved.cart;
+}
+export function createOrder({ items, customer, id, contact, total }, current, quoteAmounts) {
+  const cart = resolveLines(items, current);
+  const amounts = quoteAmounts ?? totals(cart, customer.metodoPago);
+  check(
+    amounts.totalFinal === total && contact && contact === current.contact,
     "Cambió el catálogo o el contacto. Revisa tu carrito y vuelve a intentar.",
     409,
   );
   return {
     id,
     customer,
-    items: resolved.cart.map(({ id, name, color, price, qty }) => ({
+    items: cart.map(({ id, name, color, price, qty }) => ({
       id,
       name,
       color: color || "",

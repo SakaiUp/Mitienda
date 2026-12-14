@@ -1,7 +1,7 @@
 import { requestId } from "../services/requestId";
 import { lineKey } from "../utils/cart";
 import { api } from "../services/api";
-import { trackingPath } from "../utils/shop";
+import { trackingPath, recentOrders } from "../utils/shop";
 import { useRef } from "react";
 import { useState } from "react";
 import { CONDICIONES, PRECIO_MAX_DESCUENTO } from "../utils/cart";
@@ -27,6 +27,34 @@ export default function Cart({
   const [acordeonPago, setAcordeonPago] = useState(false);
 
   const { cart, missing, changed, acceptPrices, changeQty, removeFromCart } = basket;
+  const [code, setCode] = useState("");
+  const [offer, setOffer] = useState(null);
+  const [quoting, setQuoting] = useState(false);
+  const [feedback, hint] = useState("");
+  const items = cart.map(({ id, qty, color, price }) => ({ id, qty, color, price }));
+  const signature = JSON.stringify(items);
+  const applied = offer?.signature === signature ? offer.amounts : null;
+  const amounts = applied ? { ...applied } : basket.totals;
+  if (applied && !applied.shippingSaving) {
+    amounts.contraEntregaExtra = basket.totals.contraEntregaExtra;
+    amounts.totalFinal =
+      Math.round((applied.totalFinal - applied.contraEntregaExtra + amounts.contraEntregaExtra) * 100) /
+      100;
+  }
+  async function applyCoupon() {
+    setQuoting(true);
+    hint("");
+    setError("");
+    try {
+      const result = await api("quote", { items, payment: metodoPago, code });
+      setOffer({ signature, amounts: result });
+      setCode(result.couponCode);
+    } catch (e) {
+      hint(e.message);
+    } finally {
+      setQuoting(false);
+    }
+  }
   const {
     cartCount,
     cartTotal,
@@ -38,7 +66,7 @@ export default function Cart({
     envio,
     contraEntregaExtra,
     totalFinal,
-  } = basket.totals;
+  } = amounts;
   const request = useRef({});
   const [sending, send] = useState(false);
   const [receipt, setReceipt] = useState(null);
@@ -56,13 +84,22 @@ export default function Cart({
     <>
       {/* Carrito */}
       {cartOpen && (
-        <div className="fixed inset-0 z-50 flex">
-          <div className="flex-1 bg-black/60" onClick={() => setCartOpen(false)} />
+        <div className="fixed inset-0 z-[65] flex">
+          <div
+            className="flex-1 bg-black/60"
+            onClick={() => {
+              setCartOpen(false);
+              setReceipt(null);
+            }}
+          />
           <div className="w-full max-w-sm bg-gray-900 h-full overflow-y-auto flex flex-col shadow-2xl border-l border-gray-800">
             <div className="flex items-center justify-between p-4 border-b border-gray-800">
               <h2 className="font-black text-xl">🛒 Carrito</h2>
               <button
-                onClick={() => setCartOpen(false)}
+                onClick={() => {
+                  setCartOpen(false);
+                  setReceipt(null);
+                }}
                 className="w-8 h-8 rounded-xl bg-gray-800 flex items-center justify-center text-lg"
               >
                 ✕
@@ -72,7 +109,7 @@ export default function Cart({
               <div className="space-y-4 p-6">
                 <h3 className="text-2xl font-black">Pedido registrado</h3>
                 <p>Referencia {receipt.id.slice(-8).toUpperCase()} · Pendiente de confirmación</p>
-                <p>Envía el mensaje de WhatsApp para confirmar tu solicitud con B3D Studio.</p>
+                <p>Envía el mensaje de WhatsApp para confirmar tu solicitud con B3D Maker.</p>
                 <a
                   className="block text-center bg-emerald-700 p-3 rounded-xl font-bold"
                   href={receipt.url}
@@ -204,6 +241,61 @@ export default function Cart({
                 </div>
                 {catalog.status === "ready" && cart.length > 0 && (
                   <div className="p-4 border-t border-gray-800 space-y-3">
+                    {!social.data.external && (
+                      <div className="space-y-2">
+                        {applied ? (
+                          <div className="flex justify-between bg-violet-950 p-3 rounded-xl text-sm">
+                            <strong>
+                              {applied.couponCode} ·{" "}
+                              {applied.shippingSaving
+                                ? "Envío gratis"
+                                : "−Q" + applied.couponAmount.toFixed(2)}
+                            </strong>
+                            <button
+                              className="underline"
+                              onClick={() => {
+                                setOffer(null);
+                                setCode("");
+                                setError("");
+                              }}
+                            >
+                              Quitar
+                            </button>
+                          </div>
+                        ) : (
+                          <form
+                            className="flex gap-2"
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              if (code.trim() && !quoting) applyCoupon();
+                            }}
+                          >
+                            <input
+                              aria-label="Código de descuento"
+                              disabled={quoting}
+                              className="field uppercase min-w-0 placeholder:normal-case"
+                              value={code}
+                              onChange={(e) => {
+                                hint("");
+                                setOffer(null);
+                                setCode(e.target.value);
+                              }}
+                              maxLength={32}
+                              placeholder="Código de descuento"
+                            />
+                            <button className="btn" disabled={blocked || quoting || !code.trim()}>
+                              {quoting ? "…" : "Aplicar"}
+                            </button>
+                          </form>
+                        )}
+                        {(feedback || (offer && !applied)) && (
+                          <p role="status" className="text-xs text-amber-300">
+                            {feedback ||
+                              "Vuelve a aplicar el cupón o borra el código para continuar sin él."}
+                          </p>
+                        )}
+                      </div>
+                    )}
                     <div className="space-y-1.5">
                       <div className="flex justify-between text-sm">
                         <span className="text-gray-400">Subtotal:</span>
@@ -211,11 +303,17 @@ export default function Cart({
                           Q{cartTotal.toFixed(2)}
                         </span>
                       </div>
+                      {applied?.couponAmount > 0 && (
+                        <div className="flex justify-between text-sm text-violet-300">
+                          <span>Cupón {applied.couponCode}</span>
+                          <b>−Q{applied.couponAmount.toFixed(2)}</b>
+                        </div>
+                      )}
                       {descuento15 && !descuento25 && (
                         <div className="flex justify-between text-sm">
                           <span className="text-amber-400 font-bold">🎉 Descuento 15%:</span>
                           <span className="text-amber-400 font-bold" translate="no">
-                            -Q{descuentoMonto.toFixed(2)}
+                            -Q{(amounts.volumeAmount ?? descuentoMonto).toFixed(2)}
                           </span>
                         </div>
                       )}
@@ -223,7 +321,7 @@ export default function Cart({
                         <div className="flex justify-between text-sm">
                           <span className="text-violet-400 font-bold">🎊 Descuento 25%:</span>
                           <span className="text-violet-400 font-bold" translate="no">
-                            -Q{descuentoMonto.toFixed(2)}
+                            -Q{(amounts.volumeAmount ?? descuentoMonto).toFixed(2)}
                           </span>
                         </div>
                       )}
@@ -251,7 +349,7 @@ export default function Cart({
                           Agrega {6 - cartCount} más para envío gratis 🚚
                         </p>
                       )}
-                      {envioGratis && cartCount < 12 && (
+                      {cartCount >= 6 && cartCount < 12 && (
                         <p className="text-xs text-amber-400 font-bold text-center">
                           Agrega {12 - cartCount} más para 15% de descuento 🎉
                         </p>
@@ -389,7 +487,7 @@ export default function Cart({
                       </a>
                     ) : (
                       <p className="text-xs text-gray-400">
-                        Al pedir, B3D Studio guardará tus datos para gestionar la entrega. Confirma
+                        Al pedir, B3D Maker guardará tus datos para gestionar la entrega. Confirma
                         después por WhatsApp.
                       </p>
                     )}
@@ -399,7 +497,7 @@ export default function Cart({
                       </p>
                     )}
                     <button
-                      disabled={blocked || !contact || sending}
+                      disabled={blocked || !contact || sending || quoting || !!(offer && !applied)}
                       onClick={async () => {
                         if (
                           !clienteNombre.trim() ||
@@ -433,6 +531,7 @@ export default function Cart({
                           customer,
                           contact,
                           total: totalFinal,
+                          ...(applied ? { coupon: applied.couponCode } : {}),
                           items: cart.map(({ id, qty, color, price }) => ({ id, qty, color, price })),
                         };
                         const key = JSON.stringify(body);
@@ -447,7 +546,7 @@ export default function Cart({
                           const url = orderUrl(
                             contact,
                             cart,
-                            basket.totals,
+                            amounts,
                             customer,
                             "Pedido " + id.slice(-8).toUpperCase() + " · Seguimiento " + link,
                           );
@@ -456,17 +555,27 @@ export default function Cart({
                           request.current = {};
                           try {
                             sessionStorage.removeItem("order_attempt");
+                            localStorage.setItem(
+                              "b3d_orders",
+                              JSON.stringify(
+                                [id, ...recentOrders().filter((i) => i !== id)].slice(0, 20),
+                              ),
+                            );
                             localStorage.setItem("last_order", id);
                           } catch {
                             /* enlace disponible en el recibo */
                           }
                           basket.clear();
+                          setOffer(null);
+                          setCode("");
+                          hint("");
                           setClienteNota("");
                           setClienteDireccion("");
                           setClienteCelular("");
                           setClienteNombre("");
                           setMetodoPago("");
                         } catch (err) {
+                          if (applied) setOffer({ ...offer, signature: null });
                           setError(
                             err.status
                               ? err.message

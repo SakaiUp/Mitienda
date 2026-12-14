@@ -26,3 +26,19 @@ export function mergeProducts(original, updates = []) {
   }
   return [...index.values()];
 }
+
+export function savedIds(key) {
+  try {
+    const items = JSON.parse(localStorage.getItem(key) || "[]");
+    return Array.isArray(items) ? items.filter((i) => typeof i === "string" && i) : [];
+  } catch {
+    return [];
+  }
+}
+export function recentOrders() {
+  try {
+    return [...new Set([localStorage.getItem("last_order"), ...savedIds("b3d_orders")].filter(Boolean))];
+  } catch {
+    return [];
+  }
+}

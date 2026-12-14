@@ -156,3 +156,108 @@ test("avisa si el catálogo cambió durante el guardado sin forzar una segunda e
   expect(write).toHaveBeenCalledTimes(1);
   expect(db.get("catalog.json").products).toEqual([product]);
 });
+
+async function promo(overrides = {}) {
+  await call("login", { activation: env.B3D_ACTIVACION, password: randomUUID() });
+  return call(
+    "coupons",
+    { code: "maker", active: true, value: 20, type: "percent", ...overrides },
+    true,
+  );
+}
+test("la cotización respeta el límite y un reintento de pedido solo cuenta una vez", async () => {
+  expect((await promo({ limit: 1 })).statusCode).toBe(200);
+  const q = await call("quote", { code: " maker ", items });
+  expect(q.data).toMatchObject({
+    couponCode: "MAKER",
+    couponAmount: 48,
+    totalFinal: 192,
+    volumeAmount: 0,
+    descuento15: false,
+  });
+  const order = { ...body, coupon: "maker", total: 192 };
+  expect((await call("order", { ...order, total: 1 })).statusCode).toBe(409);
+  expect((await call("order", order)).statusCode).toBe(200);
+  expect((await call("order", order)).statusCode).toBe(200);
+  expect((await call("coupons", undefined, true)).data.coupons[0].used).toBe(1);
+  expect((await call("quote", { code: "maker", items })).data.error).toMatch(/límite/);
+  expect((await call("catalog")).data).toEqual({ products: [product], social: { whatsapp: contact } });
+  expect(db.get("orders/" + order.id + ".json").amounts).toMatchObject({
+    couponCode: "MAKER",
+    totalFinal: 192,
+  });
+});
+test("se conserva el mejor precio o se aplica la acumulación solo al saldo", async () => {
+  await promo({ value: 10 });
+  const calc = async () => (await call("quote", { items, code: "maker" })).data;
+  expect((await calc()).error).toMatch(/cantidad/);
+  await call(
+    "coupons",
+    { edit: true, code: "MAKER", active: true, type: "percent", value: 10, stack: true },
+    true,
+  );
+  expect(await calc()).toMatchObject({
+    couponAmount: 20.4,
+    totalFinal: 183.6,
+    volumeAmount: 36,
+    descuentoMonto: 56.4,
+  });
+  await call(
+    "coupons",
+    { edit: true, code: "MAKER", active: true, type: "percent", value: 10, stack: true, cap: 5 },
+    true,
+  );
+  expect((await calc()).totalFinal).toBe(199);
+});
+test("los cupones de envío quitan el recargo y no consumen usos cuando ya es gratis", async () => {
+  await promo({ type: "shipping" });
+  const q = await call("quote", {
+    code: "maker",
+    items: [{ ...items[0], qty: 2 }],
+    payment: "Contra entrega",
+  });
+  expect(q.data).toMatchObject({ totalFinal: 40, envio: 0, contraEntregaExtra: 0, shippingSaving: 43 });
+  expect((await call("quote", { items, code: "maker" })).data.error).toMatch(/ya tiene envío gratis/);
+});
+test("monto fijo, mínimo, productos, fechas y estado del cupón", async () => {
+  const selected = [{ ...items[0], qty: 1 }];
+  const edit = async (data) =>
+    call(
+      "coupons",
+      { code: "MAKER", type: "fixed", active: true, value: 50, edit: true, ...data },
+      true,
+    );
+  await promo({ min: 21 });
+  const q = async () => (await call("quote", { code: "maker", items: selected })).data;
+  expect((await q()).error).toMatch(/mínima/);
+  await edit({ scope: "product:t" });
+  expect(await q()).toMatchObject({ totalFinal: 39, couponAmount: 20 });
+  await edit({ scope: "category:Llavero" });
+  expect((await q()).error).toMatch(/no aplica/);
+  await edit({ end: "2020-01-01" });
+  expect((await q()).error).toMatch(/vigencia/);
+  expect((await edit({ start: "2026-02-30" })).statusCode).toBe(400);
+  await edit({ active: false });
+  expect((await q()).error).toMatch(/vigencia/);
+});
+test("una escritura fallida del pedido libera el uso reservado", async () => {
+  await promo({ limit: 1 });
+  const writeOriginal = write.getMockImplementation();
+  write.mockImplementationOnce(writeOriginal).mockRejectedValueOnce(new BlobPreconditionFailedError());
+  expect((await call("order", { ...body, coupon: "MAKER", total: 192 })).statusCode).toBe(409);
+  expect(db.get("coupons.json")[0].uses).toHaveLength(0);
+});
+test("los banners guardados respetan el catálogo y el orden elegido", async () => {
+  const banner = { title: "Colección", subtitle: "", cta: "Ver", target: "product:t", active: true };
+  await call("login", { activation: env.B3D_ACTIVACION, password: randomUUID() });
+  expect(
+    (await call("banners", { banners: [{ ...banner, start: "2031-01-02", end: "2031-01-01" }] }, true))
+      .statusCode,
+  ).toBe(400);
+  expect((await call("banners", { banners: [banner] }, true)).statusCode).toBe(200);
+  expect((await call("catalog")).data).toEqual({
+    banners: [banner],
+    products: [product],
+    social: { whatsapp: contact },
+  });
+});

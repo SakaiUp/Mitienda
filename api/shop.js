@@ -2,7 +2,15 @@ import { BlobPreconditionFailedError } from "@vercel/blob";
 import { env } from "node:process";
 import { randomUUID, createHash } from "node:crypto";
 import { Buffer } from "node:buffer";
-import { check, createOrder, currentItems, validateOrder } from "../server/orders.js";
+import { manageCoupons, quote, undoUse, validateDates } from "../server/coupons.js";
+import {
+  check,
+  createOrder,
+  currentItems,
+  validateOrder,
+  validateItems,
+  resolveLines,
+} from "../server/orders.js";
 import { read, write, page, image, saveImage } from "../server/storage.js";
 import { cookie, login, loggedIn } from "../server/auth.js";
 import { options, stages } from "../src/utils/shop.js";
@@ -17,7 +25,35 @@ const orderKey = (id) => {
 async function saveCatalog(op, body) {
   const current = await catalog();
   const data = current?.data || { products: [] };
-  if (op === "social") {
+  if (op === "banners") {
+    check(Array.isArray(body.banners) && body.banners.length <= 12, "Usa hasta 12 banners.");
+    for (const b of body.banners) {
+      check(
+        b &&
+          typeof b === "object" &&
+          typeof b.active === "boolean" &&
+          typeof b.target === "string" &&
+          (!b.target || b.target === "eligible" || /^(category|product):.+/.test(b.target)),
+        "Revisa el destino del banner.",
+      );
+      validateDates(b);
+      check(
+        typeof b.title === "string" &&
+          b.title.trim() &&
+          b.title.length <= 60 &&
+          typeof b.subtitle === "string" &&
+          b.subtitle.length <= 160 &&
+          typeof b.cta === "string" &&
+          b.cta.length <= 36,
+        "Revisa los textos del banner.",
+      );
+      check(
+        !b.image || /^(https:\/\/|\/api\/shop\?|\/urban-bones\.webp$)/.test(b.image),
+        "Usa una foto subida o un enlace HTTPS.",
+      );
+    }
+    data.banners = body.banners;
+  } else if (op === "social") {
     check(!body.whatsapp || whatsappUrl(body.whatsapp), "Revisa el enlace de WhatsApp.");
     for (const url of [body.facebook, body.tiktok])
       check(!url || /^https:\/\//i.test(url), "Usa enlaces https.");
@@ -39,6 +75,10 @@ async function saveCatalog(op, body) {
         colors.length <= 50 && colors.every((c) => c.length <= 60),
         "Usa hasta 50 colores con nombres de hasta 60 caracteres.",
       );
+      check(
+        Number.isSafeInteger(Number(body.stock || 0)) && Number(body.stock || 0) >= 0,
+        "Escribe una cantidad entera de existencias.",
+      );
       product = {
         ...body,
         id,
@@ -46,6 +86,7 @@ async function saveCatalog(op, body) {
         removed: false,
         price: Number(body.price),
         stock: Number(body.stock) || 0,
+        createdAt: data.products.find((p) => p.id === id)?.createdAt || (!body.id ? Date.now() : 0),
       };
     }
     data.products = [...data.products.filter((p) => p.id !== id), product];
@@ -65,7 +106,7 @@ export default async function handler(req, res) {
       check(req.headers["content-type"]?.split(";")[0] === "application/json", "Se requiere JSON.", 415);
     if (!env.BLOB_READ_WRITE_TOKEN && !env.BLOB_STORE_ID) {
       if (op === "catalog") return res.json({ external: true });
-      return res.status(503).json({ error: "Abre la tienda oficial de B3D Studio." });
+      return res.status(503).json({ error: "Abre la tienda oficial de B3D Maker." });
     }
     if (op === "catalog") return res.json((await catalog())?.data || { products: [] });
     if (op === "photo") {
@@ -81,6 +122,12 @@ export default async function handler(req, res) {
       check(order, "No encontramos el pedido.", 404);
       return res.json({ status: order.status, history: order.history, guide: order.guide });
     }
+    if (op === "quote" && post) {
+      validateItems(body.items);
+      const current = await currentItems(body.items, (await catalog())?.data || {});
+      const result = await quote(body.code, resolveLines(body.items, current), body.payment);
+      return res.json(result.amounts);
+    }
     if (op === "order" && post) {
       validateOrder(body);
       const key = orderKey(body.id);
@@ -90,7 +137,23 @@ export default async function handler(req, res) {
         check(prev.fingerprint === fingerprint, "Ya existe otra solicitud con esta referencia.", 409);
       else {
         const current = await currentItems(body.items, (await catalog())?.data || {});
-        await write(key, { ...createOrder(body, current), fingerprint });
+        const discount = body.coupon
+          ? await quote(
+              body.coupon,
+              resolveLines(body.items, current),
+              body.customer.metodoPago,
+              body.id,
+            )
+          : null;
+        const order = createOrder(body, current, discount?.amounts);
+        await discount?.reserve();
+        try {
+          await write(key, { ...order, fingerprint });
+        } catch (error) {
+          const committed = await read(key);
+          if (!committed && discount) await undoUse(order.amounts.couponCode, body.id);
+          if (committed?.data?.fingerprint !== fingerprint) throw error;
+        }
       }
       return res.json({ id: body.id });
     }
@@ -107,6 +170,7 @@ export default async function handler(req, res) {
       return res.json({ ok: true });
     }
     check(loggedIn(req), "Inicia sesión de nuevo.", 401);
+    if (op === "coupons") return res.json(await manageCoupons(post ? body : null));
     if (op === "orders") return res.json(await page(cursor));
     check(post, "Método no permitido.", 405);
     if (op === "status") {
@@ -133,7 +197,7 @@ export default async function handler(req, res) {
       await saveImage(uid, bytes);
       return res.json({ url: "/api/shop?op=photo&id=" + uid });
     }
-    if (["product", "remove", "social"].includes(op)) {
+    if (["product", "remove", "social", "banners"].includes(op)) {
       check(JSON.stringify(body).length < 35000, "Reduce el tamaño de los datos.");
       return res.json(await saveCatalog(op, body));
     }
@@ -141,7 +205,8 @@ export default async function handler(req, res) {
   } catch (error) {
     if (error instanceof BlobPreconditionFailedError) {
       return res.status(409).json({
-        error: "Hubo otro cambio durante el guardado. Actualiza la página y revisa los datos antes de guardar.",
+        error:
+          "Hubo otro cambio durante el guardado. Actualiza la página y revisa los datos antes de guardar.",
       });
     }
     if (!error.publicMessage) {

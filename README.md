@@ -1,4 +1,4 @@
-# B3D Studio · Tienda de impresión 3D
+# B3D Maker · Tienda de impresión 3D
 
 Catálogo en español para Guatemala. Permite buscar productos, consultar fotos, armar un carrito y preparar un pedido por WhatsApp con los datos de entrega, el medio de pago y el total en quetzales. El cliente confirma el envío en WhatsApp. La tienda principal registra la solicitud pendiente antes de abrir WhatsApp. Los pagos, la confirmación y la reserva de existencias son manuales.
 
@@ -34,11 +34,11 @@ Abre la dirección local que muestra Vite. El servidor de Vite por sí solo perm
 | Ruta | Contenido |
 | --- | --- |
 | `productos/{id}` | Un documento por producto. El ID de Firestore identifica la línea del carrito. |
-| `config/redes` | Enlaces de WhatsApp, Facebook y TikTok, junto con los textos del encabezado. |
+| `config/redes` | Enlaces de WhatsApp, Facebook y TikTok, editables desde el panel. |
 
 Cada producto necesita `name` (texto) y `price` (número positivo en quetzales con hasta dos decimales). El formulario también guarda `stock` como entero y los campos de texto `category`, `emoji`, `description`, `descLarga`, `dimensiones`, `tiempoEntrega`, `imageUrl`, `foto2`, `foto3` y `foto4`.
 
-En `config/redes` usa `whatsapp` con el formato `https://wa.me/502XXXXXXXX`, sustituyendo las X por los ocho dígitos del número. También se admiten enlaces de WhatsApp con el parámetro `phone`. Los demás campos son `facebook`, `tiktok`, `bannerTitulo` y `bannerSub`. Si el documento no existe, se utilizan los valores predeterminados del servicio. Un enlace vacío o inválido en un documento existente desactiva los pedidos. Todos los botones toman el mismo destino.
+En `config/redes` usa `whatsapp` con el formato `https://wa.me/502XXXXXXXX`, sustituyendo las X por los ocho dígitos del número. También se admiten enlaces de WhatsApp con el parámetro `phone`. Los demás enlaces son `facebook` y `tiktok`. La portada se administra en **Banners**. Si el documento no existe, se utilizan los valores predeterminados del servicio. Un enlace vacío o inválido en un documento existente desactiva los pedidos. Todos los botones toman el mismo destino.
 
 ## Carrito y promociones
 
@@ -48,18 +48,27 @@ En `config/redes` usa `whatsapp` con el formato `https://wa.me/502XXXXXXXX`, sus
 - El descuento se redondea una vez a centavos sobre el subtotal elegible. Por ejemplo, 11 unidades de Q40 y una de Q20 suman Q460. El ahorro es Q3 y el total es Q457.
 - La tienda espera confirmación del catálogo y del contacto antes de habilitar el pedido. Ante un error, pulsa **Reintentar**. Un catálogo vacío, una búsqueda sin coincidencias y un fallo de conexión tienen mensajes distintos.
 
-## Vista móvil
+## Portada, galería y favoritos
 
-Ejemplo con datos simulados. De las 12 unidades, solo los 11 llaveros reciben descuento.
+- En **Banners**, edita, añade, reordena o retira hasta 12 diapositivas. Elige un destino, activa el anuncio y pulsa **Guardar banners**. Se recomienda una foto horizontal 2:1 sin texto. El carrusel inicial utiliza una ilustración de llaveros y explica las promociones automáticas. Guardar una lista vacía oculta el carrusel.
+- En **Productos**, la opción de destacar coloca el artículo al principio. Las etiquetas son manuales. Una existencia de cero impide pedir el producto salvo con la etiqueta **Bajo pedido**. Los pedidos pendientes no descuentan inventario. La fecha para ordenar por novedad se registra al crear nuevos productos.
+- Toca la foto de la ficha para verla a pantalla completa. Desliza para cambiar de foto y usa dos dedos, doble toque, botones o rueda para ampliar. Puedes usar las flechas y Escape con teclado.
+- **Favoritos** se guarda en el navegador. **Mis pedidos** conserva hasta 20 referencias locales para consultar el seguimiento. En otros dispositivos, abre el enlace de WhatsApp.
 
-![Carrito con subtotal de Q265, ahorro de Q33 y total de Q232](docs/carrito.png)
+## Cupones
+
+En **Cupones → Crear cupón**, define un código y elige porcentaje, monto en quetzales o envío gratis. Configura si corresponde la compra mínima antes de descuentos, el máximo de ahorro, el límite total de usos y el producto o categoría. Activa y guarda el cupón cuando quieras ofrecerlo. Para dejar de aceptarlo, edítalo y desmarca **Activo**. Los cupones y banners incluyen el último día indicado según la hora de Guatemala.
+
+El comprador aplica un solo código en el carrito. Por defecto se conserva el mayor ahorro entre el descuento por cantidad y el cupón. Si activas la acumulación, el cupón descuenta sobre el saldo elegible. El envío gratis también suprime el recargo de contra entrega. Los descuentos no pueden superar el importe elegible. El servidor vuelve a calcular todo al registrar el pedido.
+
+Se consume un uso por solicitud registrada, incluso si después se cancela. Consultar el ahorro y reintentar una misma solicitud no consumen usos adicionales. Los códigos y sus usos se guardan en un archivo privado separado del catálogo. El registro de usos y el pedido son dos escrituras distintas. Si una interrupción deja una reserva sin pedido, revisa los usos antes de ajustar el límite.
 
 ## Organización
 
 | Ruta | Función |
 | --- | --- |
 | [src/App.jsx](src/App.jsx) | Coordina la tienda, el carrito y los filtros. |
-| [src/Admin.jsx](src/Admin.jsx) | Panel independiente para productos y pedidos. |
+| [src/Admin.jsx](src/Admin.jsx) | Panel para productos, pedidos, cupones y banners. |
 | [api/shop.js](api/shop.js) | Función de Vercel para el panel, fotos y pedidos. |
 | [src/components](src/components) | Encabezado, lista, detalle, carrito, promociones, avisos y formularios. |
 | [src/hooks](src/hooks) | Suscripciones, reconexión y persistencia del carrito. |

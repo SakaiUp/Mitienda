@@ -1,3 +1,4 @@
+import { badges } from "../utils/deals";
 import PhotoFields from "./PhotoFields";
 export default function AdminDialogs({
   redesModal,
@@ -61,29 +62,6 @@ export default function AdminDialogs({
                   />
                 </div>
               ))}
-              <div className="border-t border-gray-700 pt-3">
-                <p className="text-xs font-black text-gray-300 mb-2">📝 Texto del banner</p>
-                <div>
-                  <label className="text-xs font-bold mb-1 block text-gray-400">Título principal</label>
-                  <input
-                    type="text"
-                    placeholder="Ej: Llaveros 3D personalizados"
-                    value={redesForm.bannerTitulo || ""}
-                    onChange={(e) => setRedesForm((f) => ({ ...f, bannerTitulo: e.target.value }))}
-                    className={`w-full px-4 py-2.5 rounded-xl border border-gray-700 text-sm outline-none focus:ring-2 focus:ring-violet-500 transition ${inputCls}`}
-                  />
-                </div>
-                <div className="mt-2">
-                  <label className="text-xs font-bold mb-1 block text-gray-400">Subtítulo</label>
-                  <input
-                    type="text"
-                    placeholder="Ej: 🚚 6 uds = Envío gratis · 🎉 12–19 uds = 15% · 🎊 20+ uds = 25%..."
-                    value={redesForm.bannerSub || ""}
-                    onChange={(e) => setRedesForm((f) => ({ ...f, bannerSub: e.target.value }))}
-                    className={`w-full px-4 py-2.5 rounded-xl border border-gray-700 text-sm outline-none focus:ring-2 focus:ring-violet-500 transition ${inputCls}`}
-                  />
-                </div>
-              </div>
             </div>
             <div className="flex gap-3 mt-5">
               <button
@@ -138,6 +116,30 @@ export default function AdminDialogs({
                   />
                 </div>
               ))}
+              <label className="text-sm block">
+                Etiqueta
+                <select
+                  className="field mt-1"
+                  value={form.badge || ""}
+                  onChange={(e) => setForm({ ...form, badge: e.target.value })}
+                >
+                  <option value="">Sin etiqueta</option>
+                  {badges.map((b) => (
+                    <option key={b}>{b}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={!!form.featured}
+                  onChange={(e) => setForm({ ...form, featured: e.target.checked })}
+                />
+                Destacar al inicio del catálogo
+              </label>
+              <p className="text-xs text-gray-400">
+                Con stock vacío o cero se marca agotado, salvo si eliges «Bajo pedido».
+              </p>
               <PhotoFields form={form} setForm={setForm} saving={saving} setSaving={setSaving} />
               <div>
                 <label className="text-xs font-bold mb-1 block text-gray-400">Descripción corta</label>

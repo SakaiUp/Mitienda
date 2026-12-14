@@ -55,7 +55,7 @@ test("el pedido usa el nuevo precio aceptado, el contacto vigente y el total vis
 
 test("un cambio en vivo o una baja requiere revisar el carrito", () => {
   render(<Catalogo />);
-  fireEvent.click(screen.getByText(/Agregar 🛒/));
+  fireEvent.click(screen.getByRole("button", { name: /Agregar al carrito/ }));
   openCart();
   const update = watchProducts.mock.calls[0][0];
   act(() => update([{ ...product, price: 25 }], false));
@@ -156,4 +156,64 @@ test("un reintento del mismo pedido conserva la referencia sin guardar la direcc
   expect(await requestId(key, ref)).toBe(id);
   expect(await requestId("Otro pedido", ref)).not.toBe(id);
   expect(sessionStorage.getItem("order_attempt") || "").not.toContain(key);
+});
+
+test("los favoritos se conservan al volver y la búsqueda acepta palabras sin tilde", () => {
+  watchProducts.mockImplementation((next) => {
+    next(
+      [
+        { ...product, name: "Dragón" },
+        { ...product, id: "b", name: "Otro" },
+      ],
+      false,
+    );
+    return vi.fn();
+  });
+  const first = render(<Catalogo />);
+  fireEvent.change(screen.getByLabelText("Buscar productos"), { target: { value: "dragon" } });
+  expect(screen.getAllByRole("article")).toHaveLength(1);
+  fireEvent.click(screen.getByLabelText("Guardar en favoritos Dragón"));
+  first.unmount();
+  render(<Catalogo />);
+  fireEvent.click(screen.getByLabelText("Ver favoritos"));
+  expect(screen.getAllByRole("article")).toHaveLength(1);
+  expect(screen.getByLabelText("Quitar de favoritos Dragón")).toBeTruthy();
+});
+test("los banners se pueden recorrer y pausar", () => {
+  vi.useFakeTimers();
+  try {
+    render(<Catalogo />);
+    act(() => vi.advanceTimersByTime(5000));
+    expect(screen.getByText("Envío gratis")).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("Pausar"));
+    act(() => vi.advanceTimersByTime(6000));
+    expect(screen.getByText("Envío gratis")).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("Siguiente"));
+    expect(screen.getByText("Hasta 25% menos")).toBeTruthy();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+test("el cupón se vuelve a validar al modificar el carrito", async () => {
+  const { totals } = await import("../src/utils/cart");
+  localStorage.setItem("b3d_cart", JSON.stringify([{ id: "a", qty: 1 }]));
+  api.mockResolvedValueOnce({
+    ...totals([{ price: 20, qty: 1 }]),
+    couponCode: "MAKER",
+    couponAmount: 5,
+    totalFinal: 54,
+    descuentoMonto: 5,
+    volumeAmount: 0,
+  });
+  render(<Catalogo />);
+  openCart();
+  fireEvent.change(screen.getByLabelText("Código de descuento"), { target: { value: "maker" } });
+  fireEvent.click(screen.getByText("Aplicar"));
+  expect(await screen.findByText("Q54.00")).toBeTruthy();
+  fireEvent.click(screen.getAllByText("+").at(-1));
+  expect(screen.getByText(/Vuelve a aplicar/)).toBeTruthy();
+  expect(checkout().disabled).toBe(true);
+  fireEvent.change(screen.getByLabelText("Código de descuento"), { target: { value: "" } });
+  expect(checkout().disabled).toBe(false);
+  expect(screen.getByText("Q79.00")).toBeTruthy();
 });

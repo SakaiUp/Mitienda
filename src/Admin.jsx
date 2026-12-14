@@ -1,3 +1,4 @@
+import Campaigns from "./components/Campaigns";
 import { useState, useEffect, useCallback } from "react";
 import AdminDialogs from "./components/AdminDialogs";
 import Orders from "./components/Orders";
@@ -123,9 +124,9 @@ function Products({ onError, notify }) {
         <button
           disabled={social.status !== "ready"}
           className="btn"
-          onClick={() => setRedes({ ...social.data, external: undefined })}
+          onClick={() => setRedes({ ...social.data, external: undefined, banners: undefined })}
         >
-          Redes y portada
+          Redes sociales
         </button>
         <button className="btn" onClick={() => setForm({ ...blank })}>
           + Producto
@@ -210,7 +211,7 @@ export default function Admin() {
       <div className="mx-auto max-w-4xl">
         <header className="flex flex-wrap items-center gap-4 mb-8">
           <h1 className="text-xl font-black mr-auto">
-            B3D Studio <span className="text-violet-300">/ Panel</span>
+            B3D Maker <span className="text-violet-300">/ Panel</span>
           </h1>
           <a className="text-sm" href="/">
             Ver tienda ↗
@@ -232,8 +233,8 @@ export default function Admin() {
         )}
         {session?.authenticated ? (
           <>
-            <nav className="flex gap-5 border-b border-slate-700 mb-6">
-              {["Pedidos", "Productos"].map((t) => (
+            <nav className="flex flex-wrap gap-3 sm:gap-5 text-sm sm:text-base border-b border-slate-700 mb-6">
+              {["Pedidos", "Productos", "Cupones", "Banners"].map((t) => (
                 <button
                   className={
                     "pb-3 font-bold " + (t === tab ? "text-violet-300 border-b-2" : "text-slate-400")
@@ -250,8 +251,10 @@ export default function Admin() {
             </nav>
             {tab === "Pedidos" ? (
               <Orders onError={onError} />
-            ) : (
+            ) : tab === "Productos" ? (
               <Products notify={notify} onError={onError} />
+            ) : (
+              <Campaigns tab={tab} notify={notify} onError={onError} />
             )}
           </>
         ) : session ? (
