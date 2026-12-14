@@ -1,0 +1,144 @@
+import { COLORS } from "../colors";
+import { CONDICIONES } from "../utils/cart";
+import { useState } from "react";
+export default function ProductDetail({
+  productoDetalle,
+  setProductoDetalle,
+  products,
+  setCartOpen,
+  cartCount,
+  changeProductQty,
+  getQty,
+  addToCart,
+}) {
+  const [fotoActiva, setFotoActiva] = useState(0);
+
+  const p = productoDetalle;
+  const fotos = [p.imageUrl, p.foto2, p.foto3, p.foto4].filter(Boolean);
+  const color = COLORS[products.indexOf(p) % COLORS.length] || COLORS[0];
+  return (
+    <div className="fixed inset-0 z-50 bg-gray-950 flex flex-col overflow-y-auto">
+      <div className="sticky top-0 z-10 flex items-center gap-3 px-4 py-3 bg-gray-950/95 backdrop-blur-md border-b border-gray-800">
+        <button
+          onClick={() => setProductoDetalle(null)}
+          className="w-9 h-9 rounded-xl bg-gray-800 hover:bg-gray-700 flex items-center justify-center transition text-lg"
+        >
+          ←
+        </button>
+        <h2 className="font-black text-base truncate flex-1">{p.name}</h2>
+        <button
+          onClick={() => setCartOpen(true)}
+          className="relative w-9 h-9 rounded-xl bg-gray-800 flex items-center justify-center"
+        >
+          🛒
+          {cartCount > 0 && (
+            <span className="absolute -top-1 -right-1 bg-pink-500 text-white text-xs rounded-full w-4 h-4 flex items-center justify-center font-black">
+              {cartCount}
+            </span>
+          )}
+        </button>
+      </div>
+
+      <div className="max-w-2xl mx-auto w-full px-4 py-4 space-y-4 pb-24">
+        <div
+          className={`bg-gradient-to-br ${color.bg} rounded-2xl overflow-hidden h-64 sm:h-96 flex items-center justify-center`}
+        >
+          {fotos.length > 0 ? (
+            <img
+              src={fotos[fotoActiva] ?? fotos[0]}
+              alt={p.name}
+              className="w-full h-full object-contain"
+            />
+          ) : (
+            <span className="text-8xl">{p.emoji || "🛍️"}</span>
+          )}
+        </div>
+        {fotos.length > 1 && (
+          <div className="flex gap-2">
+            {fotos.map((f, i) => (
+              <button
+                key={i}
+                onClick={() => setFotoActiva(i)}
+                className={`w-16 h-16 rounded-xl overflow-hidden border-2 transition ${fotoActiva === i ? "border-violet-500" : "border-gray-700"}`}
+              >
+                <img src={f} alt="" className="w-full h-full object-contain bg-gray-800" />
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="bg-gray-900 rounded-2xl p-4 border border-gray-800">
+          <div className="flex items-start justify-between mb-1">
+            <h1 className="font-black text-xl">{p.name}</h1>
+            <span className="text-xs font-bold px-2 py-1 rounded-full bg-violet-900/50 text-violet-400 ml-2 shrink-0">
+              {p.category}
+            </span>
+          </div>
+          <p className="font-black text-3xl mb-3" style={{ color: color.accent }} translate="no">
+            Q{parseFloat(p.price).toFixed(2)}
+          </p>
+          {p.description && <p className="text-sm text-gray-400 mb-2">{p.description}</p>}
+          {p.descLarga && <p className="text-sm text-gray-300 mb-3">{p.descLarga}</p>}
+          <div className="space-y-2 mb-4">
+            {p.dimensiones && (
+              <div className="flex items-center gap-2 text-sm px-3 py-2 rounded-xl bg-gray-800">
+                <span>📐</span>
+                <span className="font-bold">Dimensiones:</span>
+                <span className="text-gray-400">{p.dimensiones}</span>
+              </div>
+            )}
+            {p.tiempoEntrega && (
+              <div className="flex items-center gap-2 text-sm px-3 py-2 rounded-xl bg-gray-800">
+                <span>⏱️</span>
+                <span className="font-bold">Tiempo de entrega:</span>
+                <span className="text-gray-400">{p.tiempoEntrega}</span>
+              </div>
+            )}
+            <div className="flex items-center gap-2 text-sm px-3 py-2 rounded-xl bg-gray-800">
+              <span>📦</span>
+              <span className="font-bold">Stock:</span>
+              <span className="text-gray-400">{p.stock} disponibles</span>
+            </div>
+          </div>
+          <div className="rounded-xl p-3 mb-4 bg-gray-800 space-y-1">
+            <p className="text-emerald-400 font-bold text-sm">🚚 6 unidades: Envío gratis</p>
+            <p className="text-amber-400 font-bold text-sm">
+              🎉 12–19 unidades: Envío gratis + 15% descuento
+            </p>
+            <p className="text-violet-400 font-bold text-sm">
+              🎊 20+ unidades: Envío gratis + 25% descuento
+            </p>
+            <p className="text-xs text-gray-300">{CONDICIONES}</p>
+          </div>
+          <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-gray-800 mb-3">
+            <span className="text-sm font-bold text-gray-400">Cantidad:</span>
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => changeProductQty(p.id, -1)}
+                className="w-8 h-8 rounded-xl bg-gray-700 hover:bg-gray-600 font-black flex items-center justify-center"
+              >
+                −
+              </button>
+              <span className="font-black text-lg w-8 text-center">{getQty(p.id)}</span>
+              <button
+                onClick={() => changeProductQty(p.id, 1)}
+                className="w-8 h-8 rounded-xl bg-gray-700 hover:bg-gray-600 font-black flex items-center justify-center"
+              >
+                +
+              </button>
+            </div>
+          </div>
+          <button
+            onClick={() => {
+              addToCart(p);
+              setProductoDetalle(null);
+            }}
+            className={`w-full py-3 rounded-xl text-white font-black text-lg bg-gradient-to-r ${color.bg} hover:opacity-90 active:scale-95 transition`}
+          >
+            Agregar al carrito 🛒
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
