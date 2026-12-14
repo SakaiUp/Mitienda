@@ -141,6 +141,10 @@ body {
   display: none;
 }
 .progress {
+  position: sticky;
+  top: calc(8px + env(safe-area-inset-top, 0px));
+  z-index: 20;
+  box-shadow: 0 4px 14px #0005;
   border-radius: 20px;
   justify-content: center;
   gap: 12px;
@@ -153,6 +157,13 @@ body {
 }
 .progress > svg {
   flex-shrink: 0;
+}
+.catalog-toast {
+  bottom: 24px;
+  width: max-content;
+  max-width: 70%;
+  overflow-wrap: anywhere;
+  text-align: center;
 }
 .track {
   gap: 4px;
@@ -316,8 +327,9 @@ body {
   justify-content: space-between;
   gap: 8px;
 }
-.collection {
-  scroll-margin-top: 15px;
+/* Deja espacio para la barra al saltar al catálogo o enfocar un control. */
+html:has(.store) {
+  scroll-padding-top: calc(68px + env(safe-area-inset-top, 0px));
 }
 .collection-heading {
   margin: 28px 0 17px;
@@ -722,6 +734,9 @@ body {
   }
   .store {
     padding-bottom: calc(68px + env(safe-area-inset-bottom));
+  }
+  .catalog-toast {
+    bottom: calc(82px + env(safe-area-inset-bottom));
   }
   .bottom-nav {
     position: fixed;

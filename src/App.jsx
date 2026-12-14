@@ -168,7 +168,8 @@ export default function Catalogo() {
       {/* Toast */}
       {toast && (
         <div
-          className="fixed top-4 left-1/2 -translate-x-1/2 z-[70] px-5 py-3 rounded-2xl text-white font-bold shadow-2xl text-sm"
+          role="status"
+          className={`pointer-events-none fixed ${cartOpen ? "top-4" : "catalog-toast"} left-1/2 -translate-x-1/2 z-[70] px-5 py-3 rounded-2xl text-white font-bold shadow-2xl text-sm`}
           style={{ background: toast.color, animation: "slideIn 0.3s ease" }}
         >
           {toast.msg}
