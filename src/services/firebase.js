@@ -9,6 +9,8 @@ const db = getFirestore(initializeApp(firebaseConfig));
 // Los cambios del panel tienen prioridad. Los productos originales siguen en Firestore.
 let inflight;
 function overrides() {
+  if (import.meta.env.DEV && import.meta.env.VITE_LOCAL_API !== "true")
+    return Promise.resolve({ external: true });
   if (!inflight)
     inflight = api("catalog").finally(() => {
       inflight = null;
@@ -44,7 +46,10 @@ function watch(ref, combine, next, fail) {
       snapshot = snap;
       publish();
     },
-    fail,
+    () => {
+      snapshot = null;
+      fail();
+    },
   );
   return () => {
     disposed = true;

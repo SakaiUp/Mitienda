@@ -147,3 +147,13 @@ test("el enlace directo permite elegir dos colores y modificar solo uno", () => 
     ["Rojo", 2],
   ]);
 });
+
+test("un reintento del mismo pedido conserva la referencia sin guardar la dirección", async () => {
+  const { requestId } = await import("../src/services/requestId");
+  const ref = { current: {} };
+  const key = "Datos de entrega de prueba";
+  const id = await requestId(key, ref);
+  expect(await requestId(key, ref)).toBe(id);
+  expect(await requestId("Otro pedido", ref)).not.toBe(id);
+  expect(sessionStorage.getItem("order_attempt") || "").not.toContain(key);
+});

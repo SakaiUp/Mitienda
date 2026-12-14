@@ -1,3 +1,4 @@
+import { requestId } from "../services/requestId";
 import { lineKey } from "../utils/cart";
 import { api } from "../services/api";
 import { trackingPath } from "../utils/shop";
@@ -435,15 +436,13 @@ export default function Cart({
                           items: cart.map(({ id, qty, color, price }) => ({ id, qty, color, price })),
                         };
                         const key = JSON.stringify(body);
-                        if (request.current.key !== key)
-                          request.current = {
-                            key,
-                            id: 9999999999999 - Date.now() + "-" + crypto.randomUUID(),
-                          };
                         send(true);
                         setError("");
                         try {
-                          const { id } = await api("order", { ...body, id: request.current.id });
+                          const { id } = await api("order", {
+                            ...body,
+                            id: await requestId(key, request),
+                          });
                           const link = location.origin + trackingPath(id);
                           const url = orderUrl(
                             contact,
@@ -456,6 +455,7 @@ export default function Cart({
                           setLast(id);
                           request.current = {};
                           try {
+                            sessionStorage.removeItem("order_attempt");
                             localStorage.setItem("last_order", id);
                           } catch {
                             /* enlace disponible en el recibo */
