@@ -3,6 +3,8 @@ import { env } from "node:process";
 import { randomUUID } from "node:crypto";
 import { Buffer } from "node:buffer";
 import handler from "../api/shop";
+import { BlobPreconditionFailedError } from "@vercel/blob";
+import { write } from "../server/storage";
 import { mergeProducts, options } from "../src/utils/shop";
 import { resolveCart, restoreCart, totals } from "../src/utils/cart";
 import { orderUrl } from "../src/services/whatsapp";
@@ -10,10 +12,10 @@ import { createOrder } from "../server/orders";
 const db = new Map();
 vi.mock("../server/storage.js", () => ({
   read: async (key) => (db.has(key) ? { data: structuredClone(db.get(key)), etag: "v1" } : null),
-  write: async (key, data, etag) => {
+  write: vi.fn(async (key, data, etag) => {
     if (!etag && db.has(key)) throw new Error();
     db.set(key, structuredClone(data));
-  },
+  }),
   page: async () => ({
     orders: [...db.entries()].filter(([k]) => k.startsWith("orders/")).map(([, value]) => value),
   }),
@@ -123,4 +125,34 @@ test("publicar y retirar una variante con imagen", async () => {
   expect((await call("catalog")).data.products[0].colors).toEqual(["Negro", "Blanco"]);
   await call("remove", { id: product.id }, true);
   expect((await call("catalog")).data.products[0].removed).toBe(true);
+});
+
+test("agregar, editar y retirar conserva los otros productos y la configuración", async () => {
+  await call("login", { password: randomUUID(), activation: env.B3D_ACTIVACION });
+  const catalog = async () => (await call("catalog")).data;
+  const extra = { name: "Llavero", price: "25", colors: "Rojo, Azul" };
+  expect((await call("product", extra, true)).statusCode).toBe(200);
+  const first = await catalog();
+  expect(first.products).toHaveLength(2);
+  const saved = first.products.find((p) => p.name === extra.name);
+  expect(saved).toMatchObject({ price: 25, colors: ["Rojo", "Azul"] });
+  expect((await call("product", { ...saved, price: "23.50" }, true)).statusCode).toBe(200);
+  const edited = await catalog();
+  expect(edited.products).toHaveLength(2);
+  expect(edited.products.find((p) => p.id === saved.id).price).toBe(23.5);
+  expect((await call("remove", { id: saved.id }, true)).statusCode).toBe(200);
+  const end = await catalog();
+  expect(mergeProducts([product, saved], end.products)).toEqual([product]);
+  expect(end.social).toEqual({ whatsapp: contact });
+});
+
+test("avisa si el catálogo cambió durante el guardado sin forzar una segunda escritura", async () => {
+  await call("login", { password: randomUUID(), activation: env.B3D_ACTIVACION });
+  write.mockClear();
+  write.mockRejectedValueOnce(new BlobPreconditionFailedError());
+  const response = await call("remove", { id: product.id }, true);
+  expect(response.statusCode).toBe(409);
+  expect(response.data.error).toContain("otro cambio");
+  expect(write).toHaveBeenCalledTimes(1);
+  expect(db.get("catalog.json").products).toEqual([product]);
 });

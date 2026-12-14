@@ -1,3 +1,4 @@
+import { BlobPreconditionFailedError } from "@vercel/blob";
 import { env } from "node:process";
 import { randomUUID, createHash } from "node:crypto";
 import { Buffer } from "node:buffer";
@@ -138,6 +139,14 @@ export default async function handler(req, res) {
     }
     return res.status(404).json({ error: "Operación desconocida." });
   } catch (error) {
+    if (error instanceof BlobPreconditionFailedError) {
+      return res.status(409).json({
+        error: "Hubo otro cambio durante el guardado. Actualiza la página y revisa los datos antes de guardar.",
+      });
+    }
+    if (!error.publicMessage) {
+      console.error("Error de la tienda", { operation: op, type: error.constructor?.name });
+    }
     return res
       .status(error.publicMessage ? error.status : 503)
       .json({ error: error.publicMessage || "No se pudo completar la operación. Vuelve a intentarlo." });

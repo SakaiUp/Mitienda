@@ -2,7 +2,12 @@ import { get, put, list } from "@vercel/blob";
 import { env } from "node:process";
 const prefix = env.VERCEL_ENV === "production" ? "live/" : "preview/";
 export async function read(key) {
-  const item = await get(prefix + key, { access: "private", useCache: false });
+  // El guardado condicional necesita la versión original, sin transformar por compresión.
+  const item = await get(prefix + key, {
+    access: "private",
+    useCache: false,
+    headers: { "Accept-Encoding": "identity" },
+  });
   if (!item) return null;
   return { data: await new Response(item.stream).json(), etag: item.blob.etag };
 }
