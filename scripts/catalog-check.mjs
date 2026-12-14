@@ -1,21 +1,26 @@
 import {randomUUID} from "node:crypto";
 import {put,get,del,head} from "@vercel/blob";
-const path="preview/checks/"+randomUUID()+".json";
-const opts={access:"private",contentType:"application/json",addRandomSuffix:false};
+import {read,write} from "../server/storage.js";
 const note=(...args)=>console.log("catalog-check",...args);
 if(process.env.VERCEL_ENV==="preview" && (process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID)){
-let created;
-try{
- created=await put(path,JSON.stringify({products:[{name:"Ejemplo",price:20}]}),{...opts,allowOverwrite:false});
- const item=await get(path,{access:"private",useCache:false});
- const data=await new Response(item.stream).json();
- const tag=item.blob.etag;
- const meta=await head(path);
- note("created",!!created.etag,"get",!!tag,"quoted",tag.startsWith('"'),"equalsPut",created.etag===tag,"equalsHead",meta.etag===tag,"unquotedEquals",tag.replaceAll('"','')===meta.etag);
- data.products.push({name:"Ejemplo 2",price:22});
- for(const [test,condition] of [["original",tag?{ifMatch:tag}:{allowOverwrite:false}],["head",{ifMatch:meta.etag}],["clean",{ifMatch:tag.replaceAll('"','')}],["overwrite",{allowOverwrite:true}]]){
- try{await put(path,JSON.stringify(data),{...opts,...condition});note(test,"ok");break}
- catch(e){note(test,"failed",e.name,e.message?.replace(/[^a-zA-Z .]/g,'').slice(0,100))}
+ for (const n of [1150,5400]) {
+  const key="checks/"+randomUUID()+".json",path="preview/"+key;
+  let created;
+  try {
+  const data={products:[{id:"one",name:"Llavero de prueba",price:30,description:"a".repeat(n)}]};
+  created=await write(key,data);
+  for(const step of ["create","edit","delete"]) {
+   const current=await read(key);
+   const info=await head(path);
+   const item=await get(path,{access:"private",useCache:false,headers:{"Accept-Encoding":"identity"}});
+   await new Response(item.stream).text();
+   note(n,step,"equal",current.etag===info.etag,"weak",current.etag.startsWith("W/"),"identity",item.blob.etag===info.etag);
+   if(step==="create")current.data.products.push({id:"two",name:"Azul",price:55});
+   if(step==="edit")current.data.products[0].price=35;
+   if(step==="delete")current.data.products[1]={id:"two",removed:true};
+   try{await write(key,current.data,current.etag);note(step,"ok")}
+   catch(e){note(step,"failed",e.constructor.name,e.message?.slice(0,100));await write(key,current.data,info.etag);note("head succeeded")}
+  }
+ }finally{if(created){await del(created.url);note("cleaned")}}
  }
-}finally{if(created){await del(created.url);note("cleaned")}}
 }
