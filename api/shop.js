@@ -16,6 +16,8 @@ import { cookie, login, loggedIn } from "../server/auth.js";
 import { options, stages } from "../src/utils/shop.js";
 import { whatsappUrl } from "../src/services/whatsapp.js";
 
+import { validateHome, submitReview, getReviews, reviewPhoto } from "../server/home.js";
+import { videoUpload, videoLink } from "../server/video.js";
 const catalog = () => read("catalog.json");
 const orderKey = (id) => {
   check(typeof id === "string" && /^\d{13}-[a-f0-9-]{36}$/.test(id), "Referencia incorrecta.");
@@ -25,7 +27,8 @@ const orderKey = (id) => {
 async function saveCatalog(op, body) {
   const current = await catalog();
   const data = current?.data || { products: [] };
-  if (op === "banners") {
+  if (op === "home") data.home = validateHome(body);
+  else if (op === "banners") {
     check(Array.isArray(body.banners) && body.banners.length <= 12, "Usa hasta 12 banners.");
     for (const b of body.banners) {
       check(
@@ -109,12 +112,27 @@ export default async function handler(req, res) {
       return res.status(503).json({ error: "Abre la tienda oficial de B3D Maker." });
     }
     if (op === "catalog") return res.json((await catalog())?.data || { products: [] });
-    if (op === "photo") {
+    if (op === "review" && post)
+      return res.json(await submitReview(body, (await read(orderKey(body.id)))?.data));
+    if (op === "reviews" && !post) return res.json(await getReviews());
+    if (op === "video" && !post) {
+      const home = (await catalog())?.data.home;
+      check(
+        home?.sections.some((s) => s.key === "videos" && s.active) &&
+          home.videos.some((v) => v.url === "/api/shop?op=video&id=" + id),
+        "Video no disponible.",
+        404,
+      );
+      res.setHeader("Location", await videoLink(id));
+      return res.status(302).end();
+    }
+    if (op === "photo" || op === "reviewPhoto") {
       check(/^[a-f0-9-]{36}$/.test(id));
-      const file = await image(id);
+      const file =
+        op === "photo" ? await image(id) : await reviewPhoto(id, !!env.B3D_SESSION_KEY && loggedIn(req));
       check(file, "Foto no encontrada.", 404);
       res.setHeader("Content-Type", "image/jpeg");
-      res.setHeader("Cache-Control", "public,max-age=31536000,immutable");
+      if (op === "photo") res.setHeader("Cache-Control", "public,max-age=31536000,immutable");
       return res.end(Buffer.from(await new Response(file.stream).arrayBuffer()));
     }
     if (op === "track" && post) {
@@ -170,6 +188,8 @@ export default async function handler(req, res) {
       return res.json({ ok: true });
     }
     check(loggedIn(req), "Inicia sesión de nuevo.", 401);
+    if (op === "moderate") return res.json(await getReviews(true, post ? body : null));
+    if (op === "videoUpload" && post) return res.json(await videoUpload(body.type));
     if (op === "coupons") return res.json(await manageCoupons(post ? body : null));
     if (op === "orders") return res.json(await page(cursor));
     check(post, "Método no permitido.", 405);
@@ -197,7 +217,7 @@ export default async function handler(req, res) {
       await saveImage(uid, bytes);
       return res.json({ url: "/api/shop?op=photo&id=" + uid });
     }
-    if (["product", "remove", "social", "banners"].includes(op)) {
+    if (["product", "remove", "social", "banners", "home"].includes(op)) {
       check(JSON.stringify(body).length < 35000, "Reduce el tamaño de los datos.");
       return res.json(await saveCatalog(op, body));
     }

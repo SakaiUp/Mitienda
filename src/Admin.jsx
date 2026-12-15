@@ -1,3 +1,4 @@
+import HomeAdmin from "./components/HomeAdmin";
 import Campaigns from "./components/Campaigns";
 import { useState, useEffect, useCallback } from "react";
 import AdminDialogs from "./components/AdminDialogs";
@@ -124,7 +125,9 @@ function Products({ onError, notify }) {
         <button
           disabled={social.status !== "ready"}
           className="btn"
-          onClick={() => setRedes({ ...social.data, external: undefined, banners: undefined })}
+          onClick={() =>
+            setRedes({ ...social.data, external: undefined, banners: undefined, home: undefined })
+          }
         >
           Redes sociales
         </button>
@@ -234,7 +237,7 @@ export default function Admin() {
         {session?.authenticated ? (
           <>
             <nav className="flex flex-wrap gap-3 sm:gap-5 text-sm sm:text-base border-b border-slate-700 mb-6">
-              {["Pedidos", "Productos", "Cupones", "Banners"].map((t) => (
+              {["Pedidos", "Productos", "Cupones", "Banners", "Portada", "Reseñas"].map((t) => (
                 <button
                   className={
                     "pb-3 font-bold " + (t === tab ? "text-violet-300 border-b-2" : "text-slate-400")
@@ -253,6 +256,8 @@ export default function Admin() {
               <Orders onError={onError} />
             ) : tab === "Productos" ? (
               <Products notify={notify} onError={onError} />
+            ) : ["Portada", "Reseñas"].includes(tab) ? (
+              <HomeAdmin {...{ tab, notify, onError }} />
             ) : (
               <Campaigns tab={tab} notify={notify} onError={onError} />
             )}

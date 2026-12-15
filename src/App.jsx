@@ -8,7 +8,8 @@ import { productPath, options, savedIds, recentOrders, trackingPath } from "./ut
 import ProductList from "./components/ProductList";
 import ProductDetail from "./components/ProductDetail";
 import Cart from "./components/Cart";
-import Hero from "./components/Hero";
+import Home, { Quote } from "./components/Home";
+import { initialHome, belongs } from "./utils/home";
 import { MessageCircle, X, Package } from "lucide-react";
 import { categoryOf, soldOut } from "./utils/deals";
 
@@ -36,6 +37,10 @@ export default function Catalogo() {
   const [toast, setToast] = useState(null);
   const [metodoPago, setMetodoPago] = useState("");
   const [category, choose] = useState("Todos");
+  const config = redes.home ?? initialHome;
+  const [collection, pickCollection] = useState("");
+  const group = config.collections.find((c) => c.name === collection && c.active);
+  const orders = () => display(recentOrders());
 
   const [detailId, setDetailId] = useState(currentId);
   useEffect(() => {
@@ -98,6 +103,7 @@ export default function Catalogo() {
   const filtered = products.filter(
     (p) =>
       (view !== "favorites" || favorites.includes(p.id)) &&
+      (!group || belongs(p, group, config.collections)) &&
       (category === "Todos" || categoryOf(p) === category) &&
       (!query ||
         normalize([p.name, p.category, p.description, ...options(p.colors)].join(" ")).includes(
@@ -125,12 +131,18 @@ export default function Catalogo() {
   function go(page = "home") {
     setSearch("");
     choose("Todos");
+    pickCollection("");
     setFilters(clean);
     order("featured");
     setView(page);
     document.documentElement.scrollTop = 0;
   }
-  const reset = () => go();
+  const reset = () => go("catalog");
+  function openGroup(g) {
+    reset();
+    pickCollection(g.name);
+  }
+  const home = view === "home" && !query;
   function show(target = "") {
     if (target.startsWith("product:")) {
       const p = products.find((p) => p.id === target.slice(8));
@@ -179,15 +191,16 @@ export default function Catalogo() {
       <StoreHeader
         {...{ totals, search, setSearch, setCartOpen, categories, category, favorites, view, go }}
         choose={(cat) => show(cat === "Todos" ? "" : "category:" + cat)}
-        orders={() => display(recentOrders())}
+        orders={orders}
+        groups={
+          config.sections.some((s) => s.key === "collections" && s.active)
+            ? config.collections.filter((c) => c.active)
+            : []
+        }
+        openGroup={openGroup}
       />
       <div className="boundary">
         <Progress totals={totals} />
-        {view === "home" &&
-          !query &&
-          !filterCount &&
-          category === "Todos" &&
-          social.status === "ready" && <Hero redes={redes} show={show} />}
         {detailId && catalog.status === "ready" && !productoDetalle && (
           <div role="alert" className="text-center p-4">
             El producto ya no está disponible.{" "}
@@ -196,26 +209,49 @@ export default function Catalogo() {
             </a>
           </div>
         )}
-        <ProductList
-          {...{
-            catalog,
-            filtered,
-            search,
-            category,
-            view,
-            favorites,
-            toggle,
-            setProductoDetalle,
-            getQty,
-            addToCart,
-            filters,
-            setFilters,
-            sort,
-            order,
-            reset,
-            filterCount,
-          }}
-        />
+        {home ? (
+          <Home
+            {...{ config, redes, show, contact, catalog, social, orders }}
+            open={openGroup}
+            card={{ favorites, toggle, setProductoDetalle, getQty, addToCart }}
+          />
+        ) : (
+          <>
+            <div className="crumbs">
+              <button onClick={() => go()}>← Inicio</button>
+              {view !== "catalog" || group || category !== "Todos" || query ? (
+                <button onClick={reset}>Ver catálogo completo →</button>
+              ) : null}
+            </div>
+            {group &&
+              !query &&
+              !filterCount &&
+              config.sections.some((s) => s.key === "quote" && s.active) && (
+                <Quote contact={contact} topic={group.name} />
+              )}
+            <ProductList
+              {...{
+                catalog,
+                filtered,
+                search,
+                category: group?.name || category,
+                view,
+                favorites,
+                toggle,
+                setProductoDetalle,
+                getQty,
+                addToCart,
+                filters,
+                setFilters,
+                sort,
+                order,
+                reset,
+                filterCount,
+                emptyCollection: group && !query && !filterCount,
+              }}
+            />
+          </>
+        )}
         <footer className="foot">
           <Brand />
           <span>Hecho en Guatemala</span>

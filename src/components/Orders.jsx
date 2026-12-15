@@ -1,3 +1,4 @@
+import { ReviewForm } from "./Reviews";
 import { useEffect, useState } from "react";
 import { api } from "../services/api";
 import { stages, trackingPath } from "../utils/shop";
@@ -67,6 +68,7 @@ export function Tracking() {
         ) : (
           !error && "Consultando…"
         )}
+        {order?.status === "Entregado" && <ReviewForm id={id} />}
         <button className="btn mt-4" onClick={() => location.reload()}>
           Actualizar
         </button>

@@ -1,3 +1,4 @@
+import { initialHome, belongs, videoSource } from "../src/utils/home";
 import { beforeEach, expect, test, vi } from "vitest";
 import { env } from "node:process";
 import { randomUUID } from "node:crypto";
@@ -260,4 +261,98 @@ test("los banners guardados respetan el catálogo y el orden elegido", async () 
     products: [product],
     social: { whatsapp: contact },
   });
+});
+
+test("la configuración de inicio no sustituye productos, banners ni redes", async () => {
+  const config = structuredClone(initialHome);
+  config.sections.reverse();
+  config.collections[1].ids.push("t");
+  config.videos.push({
+    url: "https://youtu.be/abcdefghijk",
+    title: "Impresión",
+    poster: "",
+    productId: "t",
+  });
+  const start = structuredClone(db.get("catalog.json"));
+  await call("login", { activation: env.B3D_ACTIVACION, password: randomUUID() });
+  expect((await call("home", config, true)).statusCode).toBe(200);
+  expect((await call("catalog")).data).toEqual({ ...start, home: config });
+  await call("product", { ...product, name: "Tortuga articulada" }, true);
+  expect((await call("catalog")).data.home).toEqual(config);
+});
+test("la portada rechaza secciones duplicadas y vídeos sin destino compatible", async () => {
+  await call("login", { activation: env.B3D_ACTIVACION, password: randomUUID() });
+  const config = structuredClone(initialHome);
+  config.sections[0] = config.sections[1];
+  expect((await call("home", config, true)).statusCode).toBe(400);
+  expect(
+    (
+      await call(
+        "home",
+        {
+          ...initialHome,
+          videos: [{ title: "Prueba", url: "https://example.org/", poster: "", productId: "" }],
+        },
+        true,
+      )
+    ).statusCode,
+  ).toBe(400);
+  expect((await call("videoUpload", { type: "image/png" }, true)).statusCode).toBe(400);
+  expect((await call("video", undefined, false, { id: randomUUID() + ".mp4" })).statusCode).toBe(404);
+});
+test("las colecciones admiten variantes del nombre, productos elegidos y categoría residual", () => {
+  const groups = structuredClone(initialHome.collections);
+  const keyring = { id: "1", category: "Llaveros" };
+  expect(belongs(keyring, groups[1], groups)).toBe(true);
+  expect(belongs(keyring, groups[3], groups)).toBe(false);
+  expect(belongs({ id: "2", category: "Cajas" }, groups[3], groups)).toBe(true);
+  groups[0].ids.push("1");
+  expect(belongs(keyring, groups[0], groups)).toBe(true);
+});
+test("los videos aceptan archivos y Shorts sin insertar enlaces como HTML", () => {
+  const link = videoSource("https://www.youtube.com/shorts/abcdefghijk?feature=share");
+  expect(link.src).toBe("https://www.youtube-nocookie.com/embed/abcdefghijk?autoplay=1");
+  expect(videoSource("https://example.org/video.mp4?x=1").src).toBe("https://example.org/video.mp4?x=1");
+  expect(videoSource("http://example.org/a.webm")).toBeNull();
+  expect(videoSource("https://youtube.com/watch?v=incorrecto")).toBeNull();
+});
+test("solo una reseña por pedido entregado y revisión de texto y foto antes de publicar", async () => {
+  await call("order", body);
+  const photo = Buffer.from([255, 216, 255, 217]);
+  const review = {
+    id: body.id,
+    rating: 5,
+    comment: "Me gustó",
+    author: "Ana M.",
+    photo: photo.toString("base64"),
+  };
+  expect((await call("review", review)).statusCode).toBe(409);
+  await call("login", { activation: env.B3D_ACTIVACION, password: randomUUID() });
+  await call("status", { id: body.id, status: "Entregado", guide: "" }, true);
+  expect((await call("review", { ...review, rating: 6 })).statusCode).toBe(400);
+  expect((await call("review", review)).statusCode).toBe(200);
+  expect((await call("review", review)).statusCode).toBe(409);
+  expect((await call("reviews")).data.reviews).toHaveLength(0);
+  const r = (await call("moderate", undefined, true)).data.reviews[0];
+  expect(r.status).toBe("pending");
+  expect((await call("reviewPhoto", undefined, false, { id: r.id })).statusCode).toBe(404);
+  expect((await call("reviewPhoto", undefined, true, { id: r.id })).bytes).toEqual(photo);
+  await call("moderate", { id: r.id, status: "published", reply: "¡Gracias!" }, true);
+  const publicData = (await call("reviews")).data;
+  expect(publicData.reviews).toEqual([
+    {
+      author: "Ana M.",
+      rating: 5,
+      comment: review.comment,
+      id: r.id,
+      date: r.date,
+      reply: "¡Gracias!",
+      photo: r.photo,
+    },
+  ]);
+  expect(JSON.stringify(publicData)).not.toContain(body.id);
+  expect((await call("reviewPhoto", undefined, false, { id: r.id })).bytes).toEqual(photo);
+  await call("moderate", { id: r.id, status: "hidden", reply: "" }, true);
+  expect((await call("reviews")).data.reviews).toHaveLength(0);
+  expect((await call("reviewPhoto", undefined, false, { id: r.id })).statusCode).toBe(404);
 });

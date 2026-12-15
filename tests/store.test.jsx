@@ -217,3 +217,44 @@ test("el cupón se vuelve a validar al modificar el carrito", async () => {
   expect(checkout().disabled).toBe(false);
   expect(screen.getByText("Q79.00")).toBeTruthy();
 });
+
+test("la portada abre colecciones sin alterar el catálogo completo", () => {
+  watchProducts.mockImplementation((next) => {
+    next(
+      [
+        { ...product, category: "Llaveros" },
+        { ...product, id: "b", name: "Dragón", category: "Figura" },
+      ],
+      false,
+    );
+    return vi.fn();
+  });
+  render(<Catalogo />);
+  fireEvent.click(screen.getByText("Figuras"));
+  expect(screen.getAllByRole("article")).toHaveLength(1);
+  expect(screen.getByText("Dragón")).toBeTruthy();
+  fireEvent.click(screen.getByText(/Ver catálogo completo/));
+  expect(screen.getAllByRole("article")).toHaveLength(2);
+});
+test("solo se carga el reproductor cuando se selecciona el video", () => {
+  const home = {
+    collections: [],
+    sections: [{ key: "videos", active: true }],
+    videos: [{ title: "Taller", url: "https://youtu.be/abcdefghijk", productId: "a" }],
+  };
+  watchSocial.mockImplementationOnce((next) => {
+    next({ home }, false);
+    return vi.fn();
+  });
+  render(<Catalogo />);
+  const dialog = document.querySelector(".cinema");
+  dialog.showModal = () => dialog.setAttribute("open", "");
+  dialog.close = () => dialog.dispatchEvent(new Event("close"));
+  expect(document.querySelector("iframe")).toBeNull();
+  fireEvent.click(screen.getByLabelText("Reproducir Taller"));
+  expect(screen.getByTitle("Taller").src).toContain("youtube-nocookie.com");
+  fireEvent.click(screen.getByText("Ver producto"));
+  expect(location.pathname).toEqual("/producto/a");
+  expect(document.querySelector("iframe")).toBeNull();
+  history.replaceState(null, "", "/");
+});

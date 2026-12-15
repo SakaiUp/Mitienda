@@ -20,7 +20,7 @@ function Swatches({ colors }) {
     </div>
   );
 }
-function ProductCard({ product: p, liked, toggle, setProductoDetalle, addToCart, qty }) {
+export function ProductCard({ product: p, liked, toggle, setProductoDetalle, addToCart, qty }) {
   const [failed, fail] = useState(false);
   const choices = options(p.colors);
   const out = soldOut(p);
@@ -100,6 +100,7 @@ export default function ProductList({
   order,
   reset,
   filterCount,
+  emptyCollection,
 }) {
   const [panel, setPanel] = useState(false);
   const colors = Array.from(new Set(catalog.data.flatMap((p) => options(p.colors))));
@@ -111,9 +112,7 @@ export default function ProductList({
         ? "Resultados"
         : category !== "Todos"
           ? category
-          : sort === "featured" && filtered.some((p) => p.featured)
-            ? "Destacados"
-            : "Catálogo";
+          : "Catálogo";
   return (
     <main id="catalogo" className="collection">
       <div className="row collection-heading">
@@ -187,7 +186,9 @@ export default function ProductList({
                 ? "No hay productos aún."
                 : view === "favorites" && !favorites.length
                   ? "Toca el corazón de un producto para guardarlo aquí."
-                  : "Sin resultados para estos filtros."}
+                  : emptyCollection
+                    ? "Todavía no hay productos publicados en esta colección."
+                    : "Sin resultados para estos filtros."}
             </p>
             <button className="gradient" onClick={reset}>
               Ver todo

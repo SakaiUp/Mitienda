@@ -23,6 +23,8 @@ export default function StoreHeader({
   search,
   setSearch,
   setCartOpen,
+  groups,
+  openGroup,
   categories,
   category,
   choose,
@@ -111,6 +113,19 @@ export default function StoreHeader({
                 <X />
               </button>
             </div>
+            {groups.map((g) => (
+              <button
+                key={g.name}
+                className="category-link"
+                onClick={() => {
+                  openGroup(g);
+                  open(false);
+                }}
+              >
+                {g.name}
+              </button>
+            ))}
+            {groups.length > 0 && <p className="pt-4 pb-2 text-sm text-gray-400">Por categoría</p>}
             {categories.map((cat) => (
               <button
                 className="category-link"

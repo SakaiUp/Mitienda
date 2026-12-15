@@ -55,6 +55,18 @@ En `config/redes` usa `whatsapp` con el formato `https://wa.me/502XXXXXXXX`, sus
 - Toca la foto de la ficha para verla a pantalla completa. Desliza para cambiar de foto y usa dos dedos, doble toque, botones o rueda para ampliar. Puedes usar las flechas y Escape con teclado.
 - **Favoritos** se guarda en el navegador. **Mis pedidos** conserva hasta 20 referencias locales para consultar el seguimiento. En otros dispositivos, abre el enlace de WhatsApp.
 
+## Colecciones y contenido de inicio
+
+- En **Portada**, elige las secciones visibles y ordénalas con las flechas. Pulsa **Guardar portada** antes de cambiar de pestaña. Los banners y la barra de promociones se mantienen arriba.
+- Personalizables, Llaveros, Figuras y Más creaciones usan ilustraciones de referencia. Puedes cambiar fotos, añadir colecciones y combinar categorías con productos seleccionados. Más creaciones recoge por defecto los artículos sin otra colección. Las colecciones vacías ofrecen una cotización si está activa. **Ver todo** abre el catálogo con filtros.
+- En **Productos**, marca los artículos destacados. Si ninguno de los disponibles está marcado, se muestran hasta ocho disponibles en el orden del catálogo.
+- En **Portada → Añadir video**, añade el título, el video y opcionalmente una miniatura y un producto asociado. Puedes subir un MP4 o WebM de hasta 60 MB o pegar un enlace directo HTTPS de esos formatos, YouTube o Shorts. El carrusel aparece al guardar al menos un video y el reproductor se carga al pulsar la miniatura. Las subidas usan el almacén privado del proyecto. Retirar un video de la portada conserva el archivo almacenado.
+- **Solicitar cotización** prepara un mensaje con idea, cantidad, medidas, colores y fecha. El cliente puede adjuntar referencias y confirmar el envío en WhatsApp. La cotización no crea un pedido.
+
+## Reseñas de compra verificada
+
+Desde **Mis pedidos** o el enlace de seguimiento, cada pedido marcado **Entregado** permite enviar una reseña de una a cinco estrellas, con apodo, comentario y foto opcional. La verificación se basa en el enlace del pedido entregado. Comparte el enlace solo con el comprador. El panel **Reseñas** permite aprobar, responder u ocultar. La portada muestra hasta 30 reseñas aprobadas. La foto y el comentario requieren aprobación y los datos de entrega quedan fuera de la publicación.
+
 ## Cupones
 
 En **Cupones → Crear cupón**, define un código y elige porcentaje, monto en quetzales o envío gratis. Configura si corresponde la compra mínima antes de descuentos, el máximo de ahorro, el límite total de usos y el producto o categoría. Activa y guarda el cupón cuando quieras ofrecerlo. Para dejar de aceptarlo, edítalo y desmarca **Activo**. Los cupones y banners incluyen el último día indicado según la hora de Guatemala.
@@ -68,7 +80,7 @@ Se consume un uso por solicitud registrada, incluso si después se cancela. Cons
 | Ruta | Función |
 | --- | --- |
 | [src/App.jsx](src/App.jsx) | Coordina la tienda, el carrito y los filtros. |
-| [src/Admin.jsx](src/Admin.jsx) | Panel para productos, pedidos, cupones y banners. |
+| [src/Admin.jsx](src/Admin.jsx) | Panel para productos, pedidos, promociones, portada y reseñas. |
 | [api/shop.js](api/shop.js) | Función de Vercel para el panel, fotos y pedidos. |
 | [src/components](src/components) | Encabezado, lista, detalle, carrito, promociones, avisos y formularios. |
 | [src/hooks](src/hooks) | Suscripciones, reconexión y persistencia del carrito. |

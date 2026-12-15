@@ -1,7 +1,7 @@
-export async function compress(file) {
+export async function compress(file, max = 1600) {
   if (file.size > 25000000) throw Error("Elige una imagen de menos de 25 MB.");
   const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+  const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(bitmap.width * scale));
   canvas.height = Math.max(1, Math.round(bitmap.height * scale));
